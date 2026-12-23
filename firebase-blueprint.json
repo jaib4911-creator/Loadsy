@@ -1,0 +1,202 @@
+{
+  "entities": {
+    "CompanyProfile": {
+      "title": "CompanyProfile",
+      "description": "Carrier company billing identity, Canadian tax numbers, MC/DOT/NSC authorities, default template, and invoice counters scoped per user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "companyName": { "type": "string", "maxLength": 150 },
+        "logoDataUrl": { "type": "string", "maxLength": 200000 },
+        "address": { "type": "string", "maxLength": 400 },
+        "phone": { "type": "string", "maxLength": 50 },
+        "email": { "type": "string", "maxLength": 160 },
+        "gstHstNumber": { "type": "string", "maxLength": 60 },
+        "businessRegNumber": { "type": "string", "maxLength": 60 },
+        "mcNumber": { "type": "string", "maxLength": 40 },
+        "dotNumber": { "type": "string", "maxLength": 40 },
+        "nscNumber": { "type": "string", "maxLength": 40 },
+        "defaultTemplate": {
+          "type": "string",
+          "enum": ["classic", "modern", "ledger", "executive"]
+        },
+        "defaultPaymentTerms": { "type": "string", "maxLength": 120 },
+        "defaultCurrency": { "type": "string", "enum": ["CAD", "USD"] },
+        "defaultTaxEnabled": { "type": "boolean" },
+        "defaultTaxLabel": { "type": "string", "maxLength": 40 },
+        "defaultTaxRate": { "type": "number" },
+        "invoicePrefix": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^[A-Za-z0-9\\-_]*$"
+        },
+        "nextInvoiceSequence": { "type": "number" },
+        "invoicesCreatedCount": { "type": "number" },
+        "accentTheme": {
+          "type": "string",
+          "enum": ["burgundy", "navy", "forest", "slate"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "companyName",
+        "logoDataUrl",
+        "address",
+        "phone",
+        "email",
+        "gstHstNumber",
+        "businessRegNumber",
+        "defaultPaymentTerms",
+        "defaultCurrency",
+        "defaultTaxEnabled",
+        "defaultTaxLabel",
+        "defaultTaxRate",
+        "invoicePrefix",
+        "nextInvoiceSequence",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InvoiceRecord": {
+      "title": "InvoiceRecord",
+      "description": "Generated Canadian freight invoice record containing broker/carrier/load details, line items, GST/HST calculation, template selection, status, and company snapshot.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "invoiceNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "pattern": "^[A-Za-z0-9\\-_\\/]+$"
+        },
+        "invoiceDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "dueDate": { "type": "string", "maxLength": 20 },
+        "paymentTerms": { "type": "string", "maxLength": 120 },
+        "currency": { "type": "string", "enum": ["CAD", "USD"] },
+        "status": { "type": "string", "enum": ["ready", "draft"] },
+        "template": {
+          "type": "string",
+          "enum": ["classic", "modern", "ledger", "executive"]
+        },
+        "broker": { "type": "object" },
+        "carrier": { "type": "object" },
+        "load": { "type": "object" },
+        "linehaulRate": { "type": "number" },
+        "fuelSurcharge": { "type": "number" },
+        "additionalCharges": { "type": "array" },
+        "deductions": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "taxEnabled": { "type": "boolean" },
+        "taxLabel": { "type": "string", "maxLength": 40 },
+        "taxRate": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "totalPayable": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "companySnapshot": { "type": "object" },
+        "sourceFileName": { "type": "string", "maxLength": 260 },
+        "sourceSha256": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "invoiceNumber",
+        "invoiceDate",
+        "dueDate",
+        "paymentTerms",
+        "currency",
+        "broker",
+        "carrier",
+        "load",
+        "linehaulRate",
+        "fuelSurcharge",
+        "additionalCharges",
+        "deductions",
+        "subtotal",
+        "taxEnabled",
+        "taxLabel",
+        "taxRate",
+        "taxAmount",
+        "totalPayable",
+        "notes",
+        "companySnapshot",
+        "sourceFileName",
+        "sourceSha256",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BrokerMemory": {
+      "title": "BrokerMemory",
+      "description": "Self-learned recurring broker profile, billing defaults, aliases, and AI extraction hints accumulated from user edits per user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "normalizedName": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "aliases": { "type": "array" },
+        "address": { "type": "string", "maxLength": 400 },
+        "phone": { "type": "string", "maxLength": 60 },
+        "email": { "type": "string", "maxLength": 160 },
+        "preferredCurrency": { "type": "string", "enum": ["CAD", "USD"] },
+        "preferredPaymentTerms": { "type": "string", "maxLength": 120 },
+        "preferredTaxEnabled": { "type": "boolean" },
+        "preferredTaxLabel": { "type": "string", "maxLength": 40 },
+        "preferredTaxRate": { "type": "number" },
+        "extractionHints": { "type": "array" },
+        "invoiceCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "normalizedName",
+        "companyName",
+        "aliases",
+        "address",
+        "phone",
+        "email",
+        "preferredCurrency",
+        "preferredPaymentTerms",
+        "preferredTaxEnabled",
+        "preferredTaxLabel",
+        "preferredTaxRate",
+        "extractionHints",
+        "invoiceCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/profile/company": {
+      "schema": "CompanyProfile",
+      "description": "Private company billing profile, MC/DOT/NSC numbers, and invoice counter owned strictly by userId."
+    },
+    "/users/{userId}/invoices/{invoiceId}": {
+      "schema": "InvoiceRecord",
+      "description": "Private freight invoice records owned strictly by userId."
+    },
+    "/users/{userId}/brokers/{brokerId}": {
+      "schema": "BrokerMemory",
+      "description": "Private self-learned broker profiles and extraction hints owned strictly by userId."
+    }
+  }
+}

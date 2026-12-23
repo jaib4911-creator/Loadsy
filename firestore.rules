@@ -1,0 +1,317 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Hardened Global Primitives ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isStr(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isNonEmptyStr(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isNumRange(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    // O(1) prefix validation for base64 image data URLs (avoids RE2 limits on large strings)
+    function isSafeLogoUrl(val) {
+      return val is string && val.size() <= 200000 && (
+        val == '' ||
+        (val.size() > 22 && val[0:22] == 'data:image/png;base64,') ||
+        (val.size() > 23 && val[0:23] == 'data:image/jpeg;base64,') ||
+        (val.size() > 22 && val[0:22] == 'data:image/jpg;base64,') ||
+        (val.size() > 23 && val[0:23] == 'data:image/webp;base64,')
+      );
+    }
+
+    function isValidCurrency(val) {
+      return val is string && (val == 'CAD' || val == 'USD');
+    }
+
+    function isValidAccentTheme(val) {
+      return val is string && (val == 'burgundy' || val == 'navy' || val == 'forest' || val == 'slate');
+    }
+
+    function isValidTemplate(val) {
+      return val is string && (val == 'classic' || val == 'modern' || val == 'ledger' || val == 'executive');
+    }
+
+    function isValidInvoiceStatus(val) {
+      return val is string && (val == 'ready' || val == 'draft');
+    }
+
+    function isValidCompanyProfile(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'companyName', 'logoDataUrl', 'address', 'phone', 'email',
+          'gstHstNumber', 'businessRegNumber', 'defaultPaymentTerms',
+          'defaultCurrency', 'defaultTaxEnabled', 'defaultTaxLabel',
+          'defaultTaxRate', 'invoicePrefix', 'nextInvoiceSequence',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'companyName', 'logoDataUrl', 'address', 'phone', 'email',
+          'gstHstNumber', 'businessRegNumber', 'mcNumber', 'dotNumber', 'nscNumber',
+          'bankName', 'accountDetails', 'paymentInstructions',
+          'defaultTemplate', 'defaultPaymentTerms', 'defaultCurrency',
+          'defaultTaxEnabled', 'defaultTaxLabel', 'defaultTaxRate',
+          'invoicePrefix', 'nextInvoiceSequence', 'invoicesCreatedCount',
+          'accentTheme', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && isStr(data.companyName, 150)
+        && isSafeLogoUrl(data.logoDataUrl)
+        && isStr(data.address, 400)
+        && isStr(data.phone, 50)
+        && isStr(data.email, 160)
+        && isStr(data.gstHstNumber, 60)
+        && isStr(data.businessRegNumber, 60)
+        && (!('mcNumber' in data) || isStr(data.mcNumber, 40))
+        && (!('dotNumber' in data) || isStr(data.dotNumber, 40))
+        && (!('nscNumber' in data) || isStr(data.nscNumber, 40))
+        && (!('bankName' in data) || isStr(data.bankName, 120))
+        && (!('accountDetails' in data) || isStr(data.accountDetails, 400))
+        && (!('paymentInstructions' in data) || isStr(data.paymentInstructions, 600))
+        && (!('defaultTemplate' in data) || isValidTemplate(data.defaultTemplate))
+        && isStr(data.defaultPaymentTerms, 120)
+        && isValidCurrency(data.defaultCurrency)
+        && data.defaultTaxEnabled is bool
+        && isStr(data.defaultTaxLabel, 40)
+        && isNumRange(data.defaultTaxRate, 0, 25)
+        && isStr(data.invoicePrefix, 20) && data.invoicePrefix.matches('^[A-Za-z0-9_-]*$')
+        && isNumRange(data.nextInvoiceSequence, 1, 9999999)
+        && (!('invoicesCreatedCount' in data) || isNumRange(data.invoicesCreatedCount, 0, 1000000))
+        && (!('accentTheme' in data) || isValidAccentTheme(data.accentTheme))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Compact, expression-budget-safe invoice validator enforcing Eight Pillars
+    function isValidInvoice(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'invoiceNumber', 'invoiceDate', 'dueDate', 'paymentTerms',
+          'currency', 'broker', 'carrier', 'load', 'linehaulRate', 'fuelSurcharge',
+          'additionalCharges', 'deductions', 'subtotal', 'taxEnabled', 'taxLabel',
+          'taxRate', 'taxAmount', 'totalPayable', 'notes', 'companySnapshot',
+          'sourceFileName', 'sourceSha256', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'invoiceNumber', 'invoiceDate', 'dueDate', 'paymentTerms',
+          'currency', 'status', 'template', 'broker', 'carrier', 'load',
+          'linehaulRate', 'fuelSurcharge', 'additionalCharges', 'deductions',
+          'subtotal', 'taxEnabled', 'taxLabel', 'taxRate', 'taxAmount',
+          'totalPayable', 'notes', 'companySnapshot', 'sourceFileName',
+          'sourceSha256', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && isNonEmptyStr(data.invoiceNumber, 60)
+        && data.invoiceNumber.matches('^[A-Za-z0-9_/-]+$')
+        && isNonEmptyStr(data.invoiceDate, 20)
+        && isStr(data.dueDate, 20)
+        && isStr(data.paymentTerms, 120)
+        && isValidCurrency(data.currency)
+        && (!('status' in data) || isValidInvoiceStatus(data.status))
+        && (!('template' in data) || isValidTemplate(data.template))
+        && data.broker is map && data.broker.size() <= 4
+        && data.carrier is map && data.carrier.size() <= 3
+        && data.load is map && data.load.size() <= 11
+        && data.companySnapshot is map && data.companySnapshot.size() <= 12
+        && isNumRange(data.linehaulRate, 0, 10000000)
+        && isNumRange(data.fuelSurcharge, 0, 10000000)
+        && data.additionalCharges is list && data.additionalCharges.size() <= 25
+        && (data.additionalCharges.size() == 0 || data.additionalCharges[0] is map)
+        && data.deductions is list && data.deductions.size() <= 25
+        && (data.deductions.size() == 0 || data.deductions[0] is map)
+        && isNumRange(data.subtotal, 0, 50000000)
+        && data.taxEnabled is bool
+        && isStr(data.taxLabel, 40)
+        && isNumRange(data.taxRate, 0, 25)
+        && isNumRange(data.taxAmount, 0, 20000000)
+        && isNumRange(data.totalPayable, 0, 70000000)
+        && isStr(data.notes, 2000)
+        && isStr(data.sourceFileName, 260)
+        && isStr(data.sourceSha256, 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Compact validator for self-learned broker memory documents
+    function isValidBrokerMemory(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'normalizedName', 'companyName', 'aliases',
+          'address', 'phone', 'email', 'preferredCurrency',
+          'preferredPaymentTerms', 'preferredTaxEnabled',
+          'preferredTaxLabel', 'preferredTaxRate',
+          'extractionHints', 'invoiceCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'normalizedName', 'companyName', 'aliases',
+          'address', 'phone', 'email', 'preferredCurrency',
+          'preferredPaymentTerms', 'preferredTaxEnabled',
+          'preferredTaxLabel', 'preferredTaxRate',
+          'extractionHints', 'invoiceCount', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && isNonEmptyStr(data.normalizedName, 150)
+        && isNonEmptyStr(data.companyName, 160)
+        && data.aliases is list && data.aliases.size() <= 10
+        && (data.aliases.size() == 0 || isStr(data.aliases[0], 160))
+        && isStr(data.address, 400)
+        && isStr(data.phone, 60)
+        && isStr(data.email, 160)
+        && isValidCurrency(data.preferredCurrency)
+        && isStr(data.preferredPaymentTerms, 120)
+        && data.preferredTaxEnabled is bool
+        && isStr(data.preferredTaxLabel, 40)
+        && isNumRange(data.preferredTaxRate, 0, 25)
+        && data.extractionHints is list && data.extractionHints.size() <= 12
+        && (data.extractionHints.size() == 0 || isStr(data.extractionHints[0], 200))
+        && isNumRange(data.invoiceCount, 1, 100000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---- Private Company Profile ----
+    match /users/{userId}/profile/company {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidCompanyProfile(incoming(), userId)
+        && (!('invoicesCreatedCount' in incoming()) || incoming().invoicesCreatedCount <= 1)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidCompanyProfile(incoming(), userId)
+        && (!('ownerId' in existing()) || existing().ownerId == '' || incoming().ownerId == existing().ownerId)
+        && (
+          (('createdAt' in existing()) && existing().createdAt is timestamp)
+            ? incoming().createdAt == existing().createdAt
+            : incoming().createdAt == request.time
+        )
+        && incoming().updatedAt == request.time
+        && (
+          !('invoicesCreatedCount' in incoming())
+          || !('invoicesCreatedCount' in existing())
+          || !(existing().invoicesCreatedCount is int || existing().invoicesCreatedCount is float)
+          || incoming().invoicesCreatedCount >= existing().invoicesCreatedCount
+        )
+        && incoming().diff(existing()).addedKeys().hasOnly([
+          'ownerId', 'companyName', 'logoDataUrl', 'address', 'phone', 'email',
+          'gstHstNumber', 'businessRegNumber', 'mcNumber', 'dotNumber',
+          'nscNumber', 'defaultTemplate', 'defaultPaymentTerms',
+          'defaultCurrency', 'defaultTaxEnabled', 'defaultTaxLabel',
+          'defaultTaxRate', 'invoicePrefix', 'nextInvoiceSequence',
+          'invoicesCreatedCount', 'accentTheme', 'createdAt', 'updatedAt'
+        ])
+        && incoming().diff(existing()).changedKeys().hasOnly([
+          'companyName', 'logoDataUrl', 'address', 'phone', 'email',
+          'gstHstNumber', 'businessRegNumber', 'mcNumber', 'dotNumber',
+          'nscNumber', 'defaultTemplate', 'defaultPaymentTerms',
+          'defaultCurrency', 'defaultTaxEnabled', 'defaultTaxLabel',
+          'defaultTaxRate', 'invoicePrefix', 'nextInvoiceSequence',
+          'invoicesCreatedCount', 'accentTheme', 'createdAt', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // ---- Private Invoices Collection ----
+    match /users/{userId}/invoices/{invoiceId} {
+      allow get: if isValidId(userId) && isValidId(invoiceId) && isOwner(userId)
+        && existing().ownerId == request.auth.uid;
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(invoiceId)
+        && isValidInvoice(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(invoiceId)
+        && isValidInvoice(incoming(), userId)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && (
+          (('createdAt' in existing()) && existing().createdAt is timestamp)
+            ? incoming().createdAt == existing().createdAt
+            : incoming().createdAt == request.time
+        )
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'invoiceNumber', 'invoiceDate', 'dueDate', 'paymentTerms',
+          'currency', 'status', 'template', 'broker', 'carrier', 'load',
+          'linehaulRate', 'fuelSurcharge', 'additionalCharges', 'deductions',
+          'subtotal', 'taxEnabled', 'taxLabel', 'taxRate', 'taxAmount',
+          'totalPayable', 'notes', 'companySnapshot', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isValidId(invoiceId) && isOwner(userId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // ---- Private Self-Learned Broker Memory Collection ----
+    match /users/{userId}/brokers/{brokerId} {
+      allow get: if isValidId(userId) && isValidId(brokerId) && isOwner(userId)
+        && existing().ownerId == request.auth.uid;
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(brokerId)
+        && isValidBrokerMemory(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(brokerId)
+        && isValidBrokerMemory(incoming(), userId)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && (
+          (('createdAt' in existing()) && existing().createdAt is timestamp)
+            ? incoming().createdAt == existing().createdAt
+            : incoming().createdAt == request.time
+        )
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'normalizedName', 'companyName', 'aliases',
+          'address', 'phone', 'email', 'preferredCurrency',
+          'preferredPaymentTerms', 'preferredTaxEnabled',
+          'preferredTaxLabel', 'preferredTaxRate',
+          'extractionHints', 'invoiceCount', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isValidId(brokerId) && isOwner(userId)
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}
