@@ -67,7 +67,7 @@ export function Sidebar({
         <div className="flex items-center gap-2.5 min-w-0">
           <BrandMark logoDataUrl={logoDataUrl} companyName={companyName} size="sm" />
           <span className="font-semibold text-[14.5px] text-neutral-900 tracking-tight truncate">
-            {companyName || 'MapleFreight'}
+            {companyName || 'Loadsy'}
           </span>
         </div>
         <button

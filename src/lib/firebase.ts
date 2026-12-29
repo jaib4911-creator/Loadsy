@@ -47,6 +47,7 @@ import {
   normalizeBrokerName,
   toBrokerDocId,
 } from './brokerMemory';
+import { computeNextSequenceAfterSave } from './invoiceNumbering';
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -436,15 +437,20 @@ export async function createInvoiceAndBumpSequence(
   userId: string,
   invoice: InvoiceRecord,
   currentCompany: CompanyProfile,
-  shouldIncrementSequence: boolean
-): Promise<{ saved: InvoiceRecord; nextSequence: number; invoicesCreatedCount: number }> {
+  _shouldIncrementSequence: boolean
+): Promise<{
+  saved: InvoiceRecord;
+  nextPrefix: string;
+  nextSequence: number;
+  invoicesCreatedCount: number;
+}> {
   const invoiceId = `inv_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const invoicePath = `users/${userId}/invoices/${invoiceId}`;
   const companyPath = `users/${userId}/profile/company`;
   const companyRef = doc(db, companyPath);
   const sanitized = sanitizeInvoicePayload(invoice, userId);
 
-  // 1. Read existing company profile to verify the free-tier counter
+  // 1. Read existing company profile to determine current sequence and counter
   let companySnap;
   try {
     companySnap = await getDoc(companyRef);
@@ -461,40 +467,19 @@ export async function createInvoiceAndBumpSequence(
     ? Math.max(1, Math.floor(Number(existingData.nextInvoiceSequence) || 1001))
     : Math.max(1, Math.floor(Number(currentCompany.nextInvoiceSequence) || 1001));
 
-  // Parse numeric suffix from the saved invoice number if it matches the company prefix or is purely numeric
-  const prefix = (
+  const currentPrefix = (
     (existingData && typeof existingData.invoicePrefix === 'string'
       ? existingData.invoicePrefix
       : currentCompany.invoicePrefix) ?? 'INV-'
   ).trim();
-  const savedNumRaw = sanitized.invoiceNumber.trim();
-  let parsedUsedSeq: number | null = null;
-  if (prefix && savedNumRaw.toLowerCase().startsWith(prefix.toLowerCase())) {
-    const rest = savedNumRaw.slice(prefix.length).trim();
-    if (/^\d{1,7}$/.test(rest)) {
-      parsedUsedSeq = parseInt(rest, 10);
-    }
-  } else if (/^\d{1,7}$/.test(savedNumRaw)) {
-    parsedUsedSeq = parseInt(savedNumRaw, 10);
-  }
 
-  // Always advance the sequence on each saved invoice; if the saved invoice used a sequence >= existingSeq
-  // (within a reasonable window), jump directly to parsedUsedSeq + 1 so duplicates never repeat.
-  let candidateNextSeq = existingSeq + 1;
-  if (
-    parsedUsedSeq !== null &&
-    parsedUsedSeq >= existingSeq &&
-    parsedUsedSeq <= existingSeq + 500
-  ) {
-    candidateNextSeq = parsedUsedSeq + 1;
-  } else if (!shouldIncrementSequence && parsedUsedSeq !== null && parsedUsedSeq < existingSeq) {
-    // Only keep existingSeq unchanged if the user explicitly back-dated to an older sequence number
-    candidateNextSeq = existingSeq;
-  }
+  const { nextPrefix, nextSequence: nextSeq } = computeNextSequenceAfterSave({
+    savedInvoiceNumber: sanitized.invoiceNumber,
+    companyPrefix: currentPrefix,
+    existingSeq,
+  });
 
-  const nextSeq = Math.max(1, Math.min(9999999, candidateNextSeq));
-
-  // 2. Create the invoice document first so a failed write never consumes a free-tier slot
+  // 2. Create the invoice document first
   try {
     await setDoc(doc(db, invoicePath), {
       ...sanitized,
@@ -505,12 +490,19 @@ export async function createInvoiceAndBumpSequence(
     handleFirestoreError(error, OperationType.CREATE, invoicePath);
   }
 
-  // 3. Increment invoice counter and sequence on the user's company profile
+  // 3. Persist updated invoice counter, prefix, and next sequence on the user's company profile
   try {
+    const hasLoadedCurrent = Boolean(
+      currentCompany.ownerId === userId &&
+        (currentCompany.companyName.trim() ||
+          currentCompany.address.trim() ||
+          currentCompany.gstHstNumber.trim())
+    );
     const mergedCompany: CompanyProfile = {
       ...createEmptyCompanyProfile(userId, currentCompany.email || ''),
       ...(existingData as Partial<CompanyProfile> | null),
-      ...currentCompany,
+      ...(hasLoadedCurrent ? currentCompany : {}),
+      invoicePrefix: nextPrefix,
       nextInvoiceSequence: nextSeq,
     };
     const basePayload = sanitizeCompanyPayload(mergedCompany, userId, updatedCreatedCount);
@@ -537,6 +529,7 @@ export async function createInvoiceAndBumpSequence(
       ...sanitized,
       id: invoiceId,
     },
+    nextPrefix,
     nextSequence: nextSeq,
     invoicesCreatedCount: updatedCreatedCount,
   };
@@ -619,10 +612,15 @@ export async function upsertBrokerMemory(
   const path = `users/${userId}/brokers/${brokerId}`;
   const docRef = doc(db, path);
 
+  let existingData: Record<string, unknown> | null = null;
   try {
     const snap = await getDoc(docRef);
-    const existingData = snap.exists() ? (snap.data() as Record<string, unknown>) : null;
+    existingData = snap.exists() ? (snap.data() as Record<string, unknown>) : null;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
 
+  try {
     const prevAliases = Array.isArray(existingData?.aliases)
       ? (existingData.aliases as unknown[]).filter((a): a is string => typeof a === 'string')
       : existingLocal?.aliases || [];
@@ -683,7 +681,11 @@ export async function upsertBrokerMemory(
       id: brokerId,
     };
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
+    handleFirestoreError(
+      error,
+      existingData ? OperationType.UPDATE : OperationType.CREATE,
+      path
+    );
   }
 }
 

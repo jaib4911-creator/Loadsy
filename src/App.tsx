@@ -261,7 +261,7 @@ function WorkspaceApp() {
     rawExtraction?: ExtractedRateCon | null
   ): Promise<InvoiceRecord> => {
     if (!user) throw new Error('Please sign in to save invoices.');
-    const { saved, nextSequence, invoicesCreatedCount } = await createInvoiceAndBumpSequence(
+    const { saved, nextPrefix, nextSequence, invoicesCreatedCount } = await createInvoiceAndBumpSequence(
       user.uid,
       invoice,
       { ...company, accentTheme },
@@ -270,6 +270,7 @@ function WorkspaceApp() {
     setInvoices((prev) => [saved, ...prev]);
     setCompany((prev) => ({
       ...prev,
+      invoicePrefix: nextPrefix,
       nextInvoiceSequence: nextSequence,
       invoicesCreatedCount,
     }));
@@ -341,7 +342,7 @@ function WorkspaceApp() {
         <header className="h-14 border-b border-neutral-200 bg-white px-6 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <BrandMark size="sm" />
-            <span className="font-semibold text-[15px] text-neutral-900">MapleFreight Invoice</span>
+            <span className="font-semibold text-[15px] text-neutral-900">Loadsy</span>
           </div>
           <button
             type="button"

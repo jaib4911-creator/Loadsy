@@ -249,7 +249,7 @@ service cloud.firestore {
     // ---- Private Invoices Collection ----
     match /users/{userId}/invoices/{invoiceId} {
       allow get: if isValidId(userId) && isValidId(invoiceId) && isOwner(userId)
-        && existing().ownerId == request.auth.uid;
+        && (resource == null || existing().ownerId == request.auth.uid);
       allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
       allow create: if isOwner(userId)
         && isValidId(userId)
@@ -283,7 +283,7 @@ service cloud.firestore {
     // ---- Private Self-Learned Broker Memory Collection ----
     match /users/{userId}/brokers/{brokerId} {
       allow get: if isValidId(userId) && isValidId(brokerId) && isOwner(userId)
-        && existing().ownerId == request.auth.uid;
+        && (resource == null || existing().ownerId == request.auth.uid);
       allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
       allow create: if isOwner(userId)
         && isValidId(userId)

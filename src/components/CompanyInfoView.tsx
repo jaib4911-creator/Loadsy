@@ -30,6 +30,7 @@ export function CompanyInfoView({
   onDeleteBrokerMemory,
 }: CompanyInfoViewProps) {
   const [form, setForm] = React.useState<CompanyProfile>(company);
+  const [sequenceInput, setSequenceInput] = React.useState(String(company.nextInvoiceSequence || 1001));
   const [saving, setSaving] = React.useState(false);
   const [savedAt, setSavedAt] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -39,6 +40,7 @@ export function CompanyInfoView({
 
   React.useEffect(() => {
     setForm(company);
+    setSequenceInput(String(company.nextInvoiceSequence || 1001));
   }, [company]);
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -69,9 +71,20 @@ export function CompanyInfoView({
       return;
     }
 
+    const parsedSeq = Math.max(
+      1,
+      Math.min(9999999, Math.floor(Number(sequenceInput) || form.nextInvoiceSequence || 1001))
+    );
+    const payloadToSave: CompanyProfile = {
+      ...form,
+      nextInvoiceSequence: parsedSeq,
+    };
+    setForm(payloadToSave);
+    setSequenceInput(String(parsedSeq));
+
     setSaving(true);
     try {
-      await onSave(form);
+      await onSave(payloadToSave);
       setSavedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save company information.');
@@ -421,16 +434,26 @@ export function CompanyInfoView({
             </Field>
             <Field label="Next sequence #">
               <input
-                type="number"
-                min="1"
-                max="9999999"
-                value={form.nextInvoiceSequence}
-                onChange={(e) =>
-                  update(
-                    'nextInvoiceSequence',
-                    Math.max(1, Math.min(9999999, Math.floor(Number(e.target.value) || 1)))
-                  )
-                }
+                type="text"
+                inputMode="numeric"
+                value={sequenceInput}
+                onChange={(e) => {
+                  const digitsOnly = e.target.value.replace(/[^\d]/g, '').slice(0, 7);
+                  setSequenceInput(digitsOnly);
+                  setSavedAt(null);
+                  if (digitsOnly) {
+                    const num = Math.max(1, Math.min(9999999, parseInt(digitsOnly, 10)));
+                    setForm((prev) => ({ ...prev, nextInvoiceSequence: num }));
+                  }
+                }}
+                onBlur={() => {
+                  const clamped = Math.max(
+                    1,
+                    Math.min(9999999, parseInt(sequenceInput, 10) || form.nextInvoiceSequence || 1001)
+                  );
+                  setSequenceInput(String(clamped));
+                  setForm((prev) => ({ ...prev, nextInvoiceSequence: clamped }));
+                }}
                 className={inputCls + ' font-mono tabular-nums'}
               />
             </Field>

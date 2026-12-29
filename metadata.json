@@ -1,5 +1,5 @@
 {
-  "name": "MapleFreight Invoice",
+  "name": "Loadsy",
   "description": "Canadian trucking freight invoice generator powered by AI document extraction from Rate Confirmations, with GST/HST support, persistent invoice history, and PDF merging.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

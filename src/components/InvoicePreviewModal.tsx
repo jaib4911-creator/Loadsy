@@ -16,6 +16,8 @@ interface InvoicePreviewModalProps {
   logoDataUrl: string;
   accentTheme: AccentTheme;
   onClose: () => void;
+  onSaveAndDownload?: (selectedTemplate: InvoiceTemplate) => Promise<void>;
+  saving?: boolean;
 }
 
 export function InvoicePreviewModal({
@@ -23,6 +25,8 @@ export function InvoicePreviewModal({
   logoDataUrl,
   accentTheme,
   onClose,
+  onSaveAndDownload,
+  saving = false,
 }: InvoicePreviewModalProps) {
   const [template, setTemplate] = React.useState<InvoiceTemplate>(invoice.template || 'classic');
   const [pdfBytes, setPdfBytes] = React.useState<Uint8Array | null>(null);
@@ -53,13 +57,18 @@ export function InvoicePreviewModal({
 
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && !saving) onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  }, [onClose, saving]);
 
-  const handleDownload = () => {
+  const handleDownload = async () => {
+    if (onSaveAndDownload) {
+      await onSaveAndDownload(template);
+      onClose();
+      return;
+    }
     if (!pdfBytes) return;
     downloadPdfBytes(pdfBytes, `Invoice_${sanitizeFilename(invoice.invoiceNumber)}.pdf`);
   };
@@ -98,18 +107,27 @@ export function InvoicePreviewModal({
             </select>
             <button
               type="button"
-              onClick={handleDownload}
-              disabled={!pdfBytes}
+              onClick={() => void handleDownload()}
+              disabled={(!pdfBytes && !onSaveAndDownload) || saving}
               className="accent-btn inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-medium cursor-pointer disabled:opacity-50 whitespace-nowrap"
             >
-              <Download className="w-3.5 h-3.5" />
-              Download PDF
+              {saving ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Download className="w-3.5 h-3.5" />
+              )}
+              {onSaveAndDownload
+                ? saving
+                  ? 'Saving...'
+                  : 'Save & Download PDF'
+                : 'Download PDF'}
             </button>
             <button
               type="button"
               onClick={onClose}
+              disabled={saving}
               aria-label="Close preview"
-              className="p-2 rounded-lg text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 cursor-pointer"
+              className="p-2 rounded-lg text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 cursor-pointer disabled:opacity-40"
             >
               <X className="w-4 h-4" />
             </button>

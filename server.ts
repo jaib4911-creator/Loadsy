@@ -812,7 +812,7 @@ async function startServer() {
 
   const port = Number(process.env.PORT) || 3000;
   const server = app.listen(port, '0.0.0.0', () => {
-    console.log(`MapleFreight Invoice server running on port ${port}`);
+    console.log(`Loadsy server running on port ${port}`);
   });
   // Prevent proxy/load-balancer ECONNRESET on idle keep-alive sockets
   server.keepAliveTimeout = 65000;

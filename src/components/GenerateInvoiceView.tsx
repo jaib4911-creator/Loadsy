@@ -44,6 +44,7 @@ import {
   findMatchingBrokerMemory,
   normalizeBrokerName,
 } from '../lib/brokerMemory';
+import { buildDefaultInvoiceNumber } from '../lib/invoiceNumbering';
 import { generateInvoicePdfBytes } from '../lib/pdf';
 import { InvoicePreviewModal } from './InvoicePreviewModal';
 import { ExtractionScanner } from './ExtractionScanner';
@@ -72,40 +73,6 @@ type Stage = 'upload' | 'extracting' | 'review' | 'saved';
 
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
-}
-
-function buildDefaultInvoiceNumber(
-  company: CompanyProfile,
-  existingInvoices: InvoiceRecord[]
-): string {
-  const prefix = (company.invoicePrefix ?? 'INV-').trim();
-  let seq = Math.max(1, Math.floor(Number(company.nextInvoiceSequence) || 1001));
-
-  const usedNumbers = new Set<string>();
-  for (const inv of existingInvoices) {
-    const raw = (inv.invoiceNumber || '').trim();
-    if (!raw) continue;
-    usedNumbers.add(raw.toLowerCase());
-
-    // Advance past any already-saved invoice sharing the same prefix (or purely numeric)
-    // that is at or just above the configured sequence number.
-    let parsed: number | null = null;
-    if (prefix && raw.toLowerCase().startsWith(prefix.toLowerCase())) {
-      const rest = raw.slice(prefix.length).trim();
-      if (/^\d{1,7}$/.test(rest)) parsed = parseInt(rest, 10);
-    } else if (/^\d{1,7}$/.test(raw)) {
-      parsed = parseInt(raw, 10);
-    }
-    if (parsed !== null && parsed >= seq && parsed <= seq + 500) {
-      seq = parsed + 1;
-    }
-  }
-
-  while (usedNumbers.has(`${prefix}${seq}`.toLowerCase()) && seq < 9999999) {
-    seq += 1;
-  }
-
-  return `${prefix}${seq}`;
 }
 
 type ApiHealthState = 'ok' | 'session_redirect' | 'unreachable';
@@ -253,6 +220,17 @@ export function GenerateInvoiceView({
   brokerMemoriesRef.current = brokerMemories;
   const rawExtractionRef = React.useRef<ExtractedRateCon | null>(null);
 
+  // Keep draft invoice number synchronized when workspace company profile or invoice history loads/updates
+  // (unless the user manually edited the invoice number on this draft)
+  React.useEffect(() => {
+    if (stage !== 'review' || usingCustomNum) return;
+    const expected = buildDefaultInvoiceNumber(company, existingInvoices);
+    setDraft((prev) => {
+      if (!prev || prev.invoiceNumber === expected) return prev;
+      return { ...prev, invoiceNumber: expected };
+    });
+  }, [stage, usingCustomNum, company, existingInvoices]);
+
   React.useEffect(() => {
     const keepSessionWarm = async () => {
       const health = await checkApiHealth();
@@ -320,13 +298,14 @@ export function GenerateInvoiceView({
     fileName: string,
     sha256: string
   ): InvoiceRecord => {
+    const latestCompany = companyRef.current;
     const invDate = todayIso();
-    const paymentTerms = company.defaultPaymentTerms || 'Net 30 Days';
+    const paymentTerms = latestCompany.defaultPaymentTerms || 'Net 30 Days';
     const dueDate = computeDueDate(invDate, paymentTerms);
     const currency: CurrencyCode =
       data.financials.currency === 'USD' || data.financials.currency === 'CAD'
         ? data.financials.currency
-        : company.defaultCurrency || 'CAD';
+        : latestCompany.defaultCurrency || 'CAD';
 
     const linehaul = data.financials.linehaulRate ?? data.financials.totalAgreedAmount ?? 0;
     const fuel = data.financials.fuelSurcharge ?? 0;
@@ -344,16 +323,18 @@ export function GenerateInvoiceView({
       data.financials.explicitTaxRate !== null &&
       data.financials.explicitTaxRate > 0;
     const companyHasTaxReady = Boolean(
-      company.defaultTaxEnabled && company.gstHstNumber.trim() && company.defaultTaxRate > 0
+      latestCompany.defaultTaxEnabled &&
+        latestCompany.gstHstNumber.trim() &&
+        latestCompany.defaultTaxRate > 0
     );
     const taxEnabled = explicitTax || companyHasTaxReady;
     const taxLabel = explicitTax
       ? data.financials.explicitTaxLabel || 'GST/HST'
-      : company.defaultTaxLabel || 'GST';
+      : latestCompany.defaultTaxLabel || 'GST';
     const taxRate = explicitTax
       ? Number(data.financials.explicitTaxRate)
       : companyHasTaxReady
-        ? Number(company.defaultTaxRate)
+        ? Number(latestCompany.defaultTaxRate)
         : 0;
 
     const totals = calculateInvoiceTotals({
@@ -367,13 +348,13 @@ export function GenerateInvoiceView({
 
     return {
       ownerId: userId,
-      invoiceNumber: buildDefaultInvoiceNumber(companyRef.current, existingInvoicesRef.current),
+      invoiceNumber: buildDefaultInvoiceNumber(latestCompany, existingInvoicesRef.current),
       invoiceDate: invDate,
       dueDate,
       paymentTerms,
       currency,
       status: 'ready',
-      template: company.defaultTemplate || 'classic',
+      template: latestCompany.defaultTemplate || 'classic',
       broker: {
         companyName: data.broker.companyName || '',
         address: data.broker.address || '',
@@ -381,11 +362,11 @@ export function GenerateInvoiceView({
         email: data.broker.email || '',
       },
       carrier: {
-        companyName: data.carrier.companyName || company.companyName || '',
-        address: data.carrier.address || company.address || '',
+        companyName: data.carrier.companyName || latestCompany.companyName || '',
+        address: data.carrier.address || latestCompany.address || '',
         contactDetails:
           data.carrier.contactDetails ||
-          [company.phone, company.email].filter(Boolean).join(' · '),
+          [latestCompany.phone, latestCompany.email].filter(Boolean).join(' · '),
       },
       load: {
         loadNumber: data.load.loadNumber || '',
@@ -412,15 +393,15 @@ export function GenerateInvoiceView({
       totalPayable: totals.totalPayable,
       notes: '',
       companySnapshot: {
-        companyName: company.companyName || '',
-        address: company.address || '',
-        phone: company.phone || '',
-        email: company.email || '',
-        gstHstNumber: company.gstHstNumber || '',
-        businessRegNumber: company.businessRegNumber || '',
-        mcNumber: company.mcNumber || '',
-        dotNumber: company.dotNumber || '',
-        nscNumber: company.nscNumber || '',
+        companyName: latestCompany.companyName || '',
+        address: latestCompany.address || '',
+        phone: latestCompany.phone || '',
+        email: latestCompany.email || '',
+        gstHstNumber: latestCompany.gstHstNumber || '',
+        businessRegNumber: latestCompany.businessRegNumber || '',
+        mcNumber: latestCompany.mcNumber || '',
+        dotNumber: latestCompany.dotNumber || '',
+        nscNumber: latestCompany.nscNumber || '',
       },
       sourceFileName: fileName,
       sourceSha256: sha256,
@@ -816,7 +797,11 @@ export function GenerateInvoiceView({
     });
   };
 
-  const handleSave = async (status: InvoiceStatus, downloadNow: boolean) => {
+  const handleSave = async (
+    status: InvoiceStatus,
+    downloadNow: boolean,
+    templateOverride?: InvoiceTemplate
+  ) => {
     if (!draft) return;
     setFormError(null);
 
@@ -838,6 +823,7 @@ export function GenerateInvoiceView({
       const withLatestCompany: InvoiceRecord = {
         ...draft,
         status,
+        template: templateOverride || draft.template,
         companySnapshot: {
           companyName: company.companyName || draft.companySnapshot.companyName,
           address: company.address || draft.companySnapshot.address,
@@ -900,6 +886,7 @@ export function GenerateInvoiceView({
     setSavedPdfBytes(null);
     setExtractionMeta(null);
     setLearnedMatchInfo(null);
+    setUsingCustomNum(false);
     rawExtractionRef.current = null;
   };
 
@@ -2072,6 +2059,8 @@ export function GenerateInvoiceView({
           logoDataUrl={company.logoDataUrl}
           accentTheme={accentTheme}
           onClose={() => setPreviewOpen(false)}
+          onSaveAndDownload={(tpl) => handleSave('ready', true, tpl)}
+          saving={saving}
         />
       )}
     </div>

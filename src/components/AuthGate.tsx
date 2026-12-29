@@ -171,7 +171,7 @@ export function AuthGate({
         <div className="flex items-center gap-2.5 min-w-0">
           <BrandMark size="sm" />
           <span className="font-semibold text-[15px] text-neutral-900 tracking-tight whitespace-nowrap shrink-0">
-            MapleFreight Invoice
+            Loadsy
           </span>
         </div>
         <span className="text-xs text-neutral-500 whitespace-nowrap shrink-0">
