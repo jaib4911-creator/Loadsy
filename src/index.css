@@ -7,10 +7,11 @@
 }
 
 :root {
-  --accent-primary: #7C1D2E;
-  --accent-hover: #631524;
-  --accent-soft: #FBF3F5;
-  --accent-border: #E9CED4;
+  /* Active default: Canadian Pine / Emerald (Saved Burgundy: #7C1D2E / #631524 / #FBF3F5 / #E9CED4) */
+  --accent-primary: #0F5C48;
+  --accent-hover: #0B4637;
+  --accent-soft: #EFF8F5;
+  --accent-border: #BFE3D7;
   --surface-canvas: #F7F8FA;
   --surface-card: #FFFFFF;
   --ink-primary: #111827;

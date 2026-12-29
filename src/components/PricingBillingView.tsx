@@ -921,6 +921,9 @@ export function PricingBillingView({
           <p>
             Charges are never activated until Airwallex confirms payment via server-side verification or signed webhook. Downgrading or canceling never deletes your existing invoice history or learned broker records.
           </p>
+          <p className="text-[11px] text-neutral-400 pt-1">
+            Refund Policy: All subscription charges (monthly and annual) and one-time Loadsy Infinite purchases are final and non-refundable once confirmed, except where required by applicable law. Canceling a recurring plan stops future renewals while preserving access through the end of the current billing period.
+          </p>
         </div>
       </section>
 

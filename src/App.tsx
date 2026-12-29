@@ -53,7 +53,7 @@ const SECTION_LABELS: Record<AppSection, string> = {
 };
 
 function applyAccentTheme(theme: AccentTheme) {
-  const palette = ACCENT_THEMES[theme] || ACCENT_THEMES.burgundy;
+  const palette = ACCENT_THEMES[theme] || ACCENT_THEMES.forest;
   const root = document.documentElement;
   root.style.setProperty('--accent-primary', palette.primary);
   root.style.setProperty('--accent-hover', palette.hover);
@@ -98,7 +98,7 @@ function WorkspaceApp() {
   const [company, setCompany] = React.useState<CompanyProfile>(() =>
     createEmptyCompanyProfile('')
   );
-  const [accentTheme, setAccentTheme] = React.useState<AccentTheme>('burgundy');
+  const [accentTheme, setAccentTheme] = React.useState<AccentTheme>('forest');
   const [invoices, setInvoices] = React.useState<InvoiceRecord[]>([]);
   const [brokerMemories, setBrokerMemories] = React.useState<BrokerMemory[]>([]);
   const [billing, setBilling] = React.useState<BillingStatusSnapshot | null>(null);
@@ -154,7 +154,7 @@ function WorkspaceApp() {
       .then(([loadedCompany, loadedInvoices, loadedBrokers, loadedBilling]) => {
         if (!active) return;
         setCompany(loadedCompany);
-        setAccentTheme(loadedCompany.accentTheme || 'burgundy');
+        setAccentTheme(loadedCompany.accentTheme || 'forest');
         setInvoices(loadedInvoices);
         setBrokerMemories(loadedBrokers);
         if (loadedBilling) setBilling(loadedBilling);
@@ -538,9 +538,7 @@ function WorkspaceApp() {
               loading={loadingData}
               logoDataUrl={company.logoDataUrl}
               accentTheme={accentTheme}
-              billing={billing}
               onGoToGenerate={() => setActiveSection('generate')}
-              onGoToBilling={() => setActiveSection('billing')}
             />
           )}
 

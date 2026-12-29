@@ -45,7 +45,7 @@ const NAV_ITEMS: Array<{
   { id: 'company', label: 'Company Information', mobileLabel: 'Company', icon: Building2 },
 ];
 
-const THEME_ORDER: AccentTheme[] = ['burgundy', 'navy', 'forest', 'slate'];
+const THEME_ORDER: AccentTheme[] = ['forest', 'burgundy', 'navy', 'slate'];
 
 export function Sidebar({
   activeSection,

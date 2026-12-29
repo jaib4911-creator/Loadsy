@@ -292,13 +292,13 @@ export const ACCENT_THEMES: Record<
     pdfRgb: [0.086, 0.227, 0.349],
   },
   forest: {
-    label: 'Forest',
-    primary: '#1F5143',
-    hover: '#173E33',
-    soft: '#F2F8F6',
-    border: '#C6DFD7',
-    ring: '#1F5143',
-    pdfRgb: [0.122, 0.318, 0.263],
+    label: 'Canadian Pine',
+    primary: '#0F5C48',
+    hover: '#0B4637',
+    soft: '#EFF8F5',
+    border: '#BFE3D7',
+    ring: '#0F5C48',
+    pdfRgb: [0.059, 0.361, 0.282],
   },
   slate: {
     label: 'Slate',
@@ -371,7 +371,7 @@ export function createEmptyCompanyProfile(ownerId: string, email = ''): CompanyP
     invoicePrefix: 'INV-',
     nextInvoiceSequence: 1001,
     invoicesCreatedCount: 0,
-    accentTheme: 'burgundy',
+    accentTheme: 'forest',
   };
 }
 

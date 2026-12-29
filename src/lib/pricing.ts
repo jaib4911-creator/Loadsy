@@ -54,7 +54,7 @@ export const LOADSY_PLANS: PlanDefinition[] = [
     capabilities: {
       aiRateConReader: true,
       podAttachment: false,
-      combinedPdfPackage: false,
+      combinedPdfPackage: true,
       paymentTracking: false,
       customerManagement: false,
       advancedInvoiceManagement: false,
@@ -67,7 +67,7 @@ export const LOADSY_PLANS: PlanDefinition[] = [
       '5 AI document extractions per month',
       'AI Rate Confirmation reading',
       'Basic invoice generation',
-      'PDF invoice downloads',
+      'PDF invoice downloads & Merge',
       'Basic invoice history',
     ],
   },
@@ -86,7 +86,7 @@ export const LOADSY_PLANS: PlanDefinition[] = [
     capabilities: {
       aiRateConReader: true,
       podAttachment: true,
-      combinedPdfPackage: false,
+      combinedPdfPackage: true,
       paymentTracking: false,
       customerManagement: true,
       advancedInvoiceManagement: false,
@@ -329,8 +329,8 @@ export const PRICING_COMPARISON_ROWS: ComparisonRow[] = [
     label: 'Combined Invoice + Rate Con + POD PDF',
     category: 'Core Invoicing & AI',
     values: {
-      free: '—',
-      solo: '—',
+      free: 'Included',
+      solo: 'Included',
       pro: 'Included',
       fleet: 'Included',
       infinite: 'Included',

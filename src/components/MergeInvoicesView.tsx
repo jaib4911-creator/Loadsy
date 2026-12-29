@@ -14,29 +14,22 @@ import {
   FileText,
   Camera,
   Share2,
-  Lock,
-  ArrowUpRight,
 } from 'lucide-react';
 import {
   formatMoney,
   type AccentTheme,
-  type BillingStatusSnapshot,
   type InvoiceRecord,
 } from '../types';
-import { PLANS_BY_ID } from '../lib/pricing';
 import { mergePacketToPdfBytes, type PacketMergeItem } from '../lib/pdf';
 import { canSharePdfFiles, downloadPdfBytes, formatFileSize, sharePdfBytes } from '../lib/fileUtils';
 import { PdfCanvasViewer } from './PdfCanvasViewer';
-import { UpgradePromptModal } from './UsageLimitBanner';
 
 interface MergeInvoicesViewProps {
   invoices: InvoiceRecord[];
   loading: boolean;
   logoDataUrl: string;
   accentTheme: AccentTheme;
-  billing: BillingStatusSnapshot | null;
   onGoToGenerate: () => void;
-  onGoToBilling: () => void;
 }
 
 type PacketDocTag = 'Invoice' | 'Rate Con' | 'POD' | 'Other';
@@ -58,9 +51,7 @@ export function MergeInvoicesView({
   loading,
   logoDataUrl,
   accentTheme,
-  billing,
   onGoToGenerate,
-  onGoToBilling,
 }: MergeInvoicesViewProps) {
   const [searchQuery, setSearchQuery] = React.useState('');
   const [queue, setQueue] = React.useState<QueueEntry[]>([]);
@@ -68,9 +59,6 @@ export function MergeInvoicesView({
   const [mergedBytes, setMergedBytes] = React.useState<Uint8Array | null>(null);
   const [dragActive, setDragActive] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [pendingUploadTag, setPendingUploadTag] = React.useState<PacketDocTag>('Rate Con');
-  const [upgradeOpen, setUpgradeOpen] = React.useState(false);
-  const canMergePackets = PLANS_BY_ID[billing?.planId || 'free'].capabilities.combinedPdfPackage;
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const cameraInputRef = React.useRef<HTMLInputElement | null>(null);
   const nativeShareAvailable = React.useMemo(() => canSharePdfFiles(), []);
@@ -167,7 +155,7 @@ export function MergeInvoicesView({
       }
 
       // Auto-infer helpful tag from filename if obvious
-      let inferredTag: PacketDocTag = pendingUploadTag;
+      let inferredTag: PacketDocTag = 'Other';
       if (lower.includes('pod') || lower.includes('proof') || lower.includes('bol')) {
         inferredTag = 'POD';
       } else if (lower.includes('rate') || lower.includes('rc')) {
@@ -213,10 +201,6 @@ export function MergeInvoicesView({
   };
 
   const buildMerged = async (shouldDownload: boolean) => {
-    if (!canMergePackets) {
-      setUpgradeOpen(true);
-      return;
-    }
     if (queue.length < 2) {
       setError('Add at least two documents (for example: Invoice, Rate Con, and POD) to merge.');
       return;
@@ -277,39 +261,6 @@ export function MergeInvoicesView({
         </p>
       </div>
 
-      {!canMergePackets && (
-        <div className="mb-6 rounded-xl border border-neutral-200 bg-white px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3 min-w-0">
-            <Lock className="w-4.5 h-4.5 accent-text shrink-0 mt-0.5" />
-            <div className="text-sm min-w-0">
-              <p className="font-semibold text-neutral-900">
-                Combined Invoice + Rate Confirmation + POD PDFs require Pro, Fleet, or Infinite
-              </p>
-              <p className="text-xs text-neutral-500 mt-0.5 leading-relaxed">
-                Upgrade to the Pro Plan (CA$19.99/month or CA$199/year) to merge multi-document freight billing packets. Individual invoice PDF downloads remain available in Invoice History.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onGoToBilling}
-            className="min-h-[42px] sm:min-h-0 accent-btn inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
-          >
-            Upgrade to Pro
-            <ArrowUpRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
-
-      <UpgradePromptModal
-        open={upgradeOpen}
-        title="Combined PDF packets are a Pro feature"
-        description="Merging Invoices, Rate Confirmations, and PODs into one combined billing PDF is included in Pro (CA$19.99/mo), Fleet (CA$39.99/mo), and Loadsy Infinite (CA$999 one-time)."
-        recommendedPlan="Pro Plan — CA$19.99/month or CA$199/year"
-        onClose={() => setUpgradeOpen(false)}
-        onOpenPricing={onGoToBilling}
-      />
-
       {error && (
         <div className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 flex items-center gap-2.5 text-sm text-red-800">
           <AlertCircle className="w-4 h-4 shrink-0" />
@@ -321,31 +272,13 @@ export function MergeInvoicesView({
         <div className="space-y-5 sm:space-y-6">
           {/* Upload Rate Con / POD / Invoice PDFs */}
           <section className="bg-white border border-neutral-200 rounded-xl p-4 sm:p-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-              <div>
-                <h2 className="text-[15px] font-semibold text-neutral-900">
-                  Upload PDFs or images (Rate Con, POD, Invoice)
-                </h2>
-                <p className="text-xs text-neutral-500 mt-0.5">
-                  Add external PDF files or scans (JPG, PNG, WEBP up to 20 MB each) to combine with your invoice.
-                </p>
-              </div>
-              <div className="grid grid-cols-4 w-full sm:inline-flex sm:w-auto items-center gap-1 p-1 bg-neutral-100 rounded-lg shrink-0 self-start sm:self-auto">
-                {(['Rate Con', 'POD', 'Invoice', 'Other'] as PacketDocTag[]).map((tag) => (
-                  <button
-                    key={tag}
-                    type="button"
-                    onClick={() => setPendingUploadTag(tag)}
-                    className={`min-h-[34px] sm:min-h-0 px-2 sm:px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer whitespace-nowrap ${
-                      pendingUploadTag === tag
-                        ? 'bg-white text-neutral-900 shadow-sm'
-                        : 'text-neutral-600 hover:text-neutral-900'
-                    }`}
-                  >
-                    {tag}
-                  </button>
-                ))}
-              </div>
+            <div className="mb-4">
+              <h2 className="text-[15px] font-semibold text-neutral-900">
+                Upload PDFs or images (Rate Con, POD, Invoice)
+              </h2>
+              <p className="text-xs text-neutral-500 mt-0.5">
+                Add external PDF files or scans (JPG, PNG, WEBP up to 20 MB each) to combine with your invoice.
+              </p>
             </div>
 
             <input
@@ -396,8 +329,8 @@ export function MergeInvoicesView({
             >
               <Upload className="w-5 h-5 accent-text mx-auto mb-2.5" />
               <p className="text-sm font-medium text-neutral-900 mb-1">
-                <span className="hidden sm:inline">Drop {pendingUploadTag} PDFs or images here</span>
-                <span className="sm:hidden">Add {pendingUploadTag} PDFs or photos</span>
+                <span className="hidden sm:inline">Drop PDFs or images here</span>
+                <span className="sm:hidden">Add PDFs or photos</span>
               </p>
               <p className="text-xs text-neutral-500 mb-4">
                 You can add multiple files at once (e.g., Rate Con + POD + Lumper receipt)
@@ -409,7 +342,7 @@ export function MergeInvoicesView({
                   className="accent-btn min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap"
                 >
                   <FileText className="w-3.5 h-3.5" />
-                  Add {pendingUploadTag} files
+                  Add files
                 </button>
                 <button
                   type="button"
@@ -417,7 +350,7 @@ export function MergeInvoicesView({
                   className="sm:hidden min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-neutral-200 bg-white active:bg-neutral-50 text-xs font-medium text-neutral-800 cursor-pointer whitespace-nowrap"
                 >
                   <Camera className="w-4 h-4 accent-text" />
-                  Take photo of {pendingUploadTag}
+                  Take photo
                 </button>
               </div>
             </div>
