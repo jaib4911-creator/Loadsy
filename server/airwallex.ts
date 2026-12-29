@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import type { BillingCycle, PlanId } from '../src/lib/pricing';
+import type { BillingCycle, PlanId } from '../src/lib/pricing.ts';
 
 export type AirwallexEnvironment = 'sandbox' | 'production';
 

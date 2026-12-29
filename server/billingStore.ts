@@ -10,13 +10,13 @@ import {
   type BillingCycle,
   type PlanId,
   type SubscriptionStatus,
-} from '../src/lib/pricing';
+} from '../src/lib/pricing.ts';
 import type {
   BillingStatusSnapshot,
   PaymentHistoryEntry,
   PendingCheckoutSummary,
-} from '../src/types';
-import { getAirwallexConfig } from './airwallex';
+} from '../src/types.ts';
+import { getAirwallexConfig } from './airwallex.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

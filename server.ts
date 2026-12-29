@@ -12,18 +12,18 @@ import {
   getAuthoritativePriceCad,
   type BillingCycle,
   type PlanId,
-} from './src/lib/pricing';
+} from './src/lib/pricing.ts';
 import {
   extractBearerToken,
   verifyFirebaseIdToken,
   type VerifiedFirebaseUser,
-} from './server/firebaseAuth';
+} from './server/firebaseAuth.ts';
 import {
   createAirwallexPaymentLink,
   getAirwallexConfig,
   retrieveAirwallexPaymentLink,
   verifyAirwallexWebhookSignature,
-} from './server/airwallex';
+} from './server/airwallex.ts';
 import {
   cancelRecurringSubscription,
   checkAiExtractionAllowance,
@@ -34,7 +34,7 @@ import {
   incrementAiExtractionUsage,
   reactivateRecurringSubscription,
   savePendingCheckout,
-} from './server/billingStore';
+} from './server/billingStore.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
