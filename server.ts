@@ -19,6 +19,7 @@ import {
   type VerifiedFirebaseUser,
 } from './server/firebaseAuth.ts';
 import {
+  AirwallexApiError,
   createAirwallexPaymentLink,
   getAirwallexConfig,
   retrieveAirwallexPaymentLink,
@@ -746,10 +747,20 @@ async function startServer() {
       });
     } catch (err) {
       console.error('Airwallex create-checkout error:', err instanceof Error ? err.message : err);
+      let detail = 'Please verify your Airwallex API credentials or try again in a moment.';
+      if (err instanceof AirwallexApiError) {
+        if (err.httpStatus === 401) {
+          detail = `Airwallex rejected your credentials in "${err.environment}" (${err.airwallexCode || '401'}: ${err.message}). Check AIRWALLEX_ENV, AIRWALLEX_CLIENT_ID, AIRWALLEX_API_KEY, and set AIRWALLEX_ACCOUNT_ID if using an org-scoped key.`;
+        } else if (err.httpStatus === 403) {
+          detail = `Airwallex denied access (403) in "${err.environment}": ${err.message}. Ensure your Scoped API Key has Payments → Payment Acceptance Write and Payment Links Write permissions.`;
+        } else {
+          detail = `Airwallex error (${err.httpStatus}${err.airwallexCode ? ` / ${err.airwallexCode}` : ''}) in "${err.environment}": ${err.message}`;
+        }
+      }
       res.status(502).json({
         code: 'CHECKOUT_ERROR',
         message: 'Could not start Airwallex checkout right now.',
-        detail: 'Please verify your Airwallex API credentials or try again in a moment.',
+        detail,
       });
     }
   });

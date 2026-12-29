@@ -10,6 +10,7 @@ export interface AirwallexConfig {
   baseUrl: string;
   clientId: string;
   apiKey: string;
+  accountId: string;
   webhookSecret: string;
 }
 
@@ -26,12 +27,48 @@ export interface AirwallexPaymentLinkResponse {
   updated_at?: string;
 }
 
+export class AirwallexApiError extends Error {
+  readonly httpStatus: number;
+  readonly airwallexCode?: string;
+  readonly environment: AirwallexEnvironment;
+
+  constructor(
+    message: string,
+    opts: { httpStatus: number; airwallexCode?: string; environment: AirwallexEnvironment }
+  ) {
+    super(message);
+    this.name = 'AirwallexApiError';
+    this.httpStatus = opts.httpStatus;
+    this.airwallexCode = opts.airwallexCode;
+    this.environment = opts.environment;
+  }
+}
+
+function parseAirwallexErrorText(rawText: string): { code?: string; message?: string } {
+  try {
+    const parsed = JSON.parse(rawText) as { code?: unknown; message?: unknown; error?: unknown };
+    return {
+      code: typeof parsed.code === 'string' ? parsed.code.slice(0, 80) : undefined,
+      message:
+        typeof parsed.message === 'string'
+          ? parsed.message.slice(0, 200)
+          : typeof parsed.error === 'string'
+            ? parsed.error.slice(0, 200)
+            : undefined,
+    };
+  } catch {
+    return {};
+  }
+}
+
 let cachedAccessToken: string | null = null;
 let cachedAccessTokenExpiryMs = 0;
+let cachedTokenKey = '';
 
 export function getAirwallexConfig(): AirwallexConfig {
   const clientId = (process.env.AIRWALLEX_CLIENT_ID || '').trim();
   const apiKey = (process.env.AIRWALLEX_API_KEY || '').trim();
+  const accountId = (process.env.AIRWALLEX_ACCOUNT_ID || '').trim();
   const webhookSecret = (process.env.AIRWALLEX_WEBHOOK_SECRET || '').trim();
   const rawEnv = (process.env.AIRWALLEX_ENV || 'sandbox').trim().toLowerCase();
   const environment: AirwallexEnvironment = rawEnv === 'production' || rawEnv === 'prod' ? 'production' : 'sandbox';
@@ -47,6 +84,7 @@ export function getAirwallexConfig(): AirwallexConfig {
     baseUrl,
     clientId,
     apiKey,
+    accountId,
     webhookSecret,
   };
 }
@@ -69,30 +107,48 @@ async function getAccessToken(): Promise<{ token: string; config: AirwallexConfi
   }
 
   const now = Date.now();
-  if (cachedAccessToken && now < cachedAccessTokenExpiryMs - 120_000) {
+  const tokenKey = `${config.environment}:${config.clientId}:${config.accountId}`;
+  if (cachedAccessToken && cachedTokenKey === tokenKey && now < cachedAccessTokenExpiryMs - 120_000) {
     return { token: cachedAccessToken, config };
+  }
+
+  const loginHeaders: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'x-client-id': config.clientId,
+    'x-api-key': config.apiKey,
+  };
+  if (config.accountId) {
+    loginHeaders['x-login-as'] = config.accountId;
   }
 
   const response = await fetch(`${config.baseUrl}/api/v1/authentication/login`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-client-id': config.clientId,
-      'x-api-key': config.apiKey,
-    },
+    headers: loginHeaders,
   });
 
   if (!response.ok) {
     const errText = await response.text().catch(() => '');
-    throw new Error(`Airwallex authentication failed (HTTP ${response.status}): ${errText.slice(0, 200)}`);
+    const parsedErr = parseAirwallexErrorText(errText);
+    throw new AirwallexApiError(
+      parsedErr.message || `Airwallex authentication failed (HTTP ${response.status}).`,
+      {
+        httpStatus: response.status,
+        airwallexCode: parsedErr.code,
+        environment: config.environment,
+      }
+    );
   }
 
   const payload = (await response.json()) as { token?: string; expires_at?: string };
   if (!payload.token) {
-    throw new Error('Airwallex authentication did not return a bearer token.');
+    throw new AirwallexApiError('Airwallex authentication did not return a bearer token.', {
+      httpStatus: 502,
+      environment: config.environment,
+    });
   }
 
   cachedAccessToken = payload.token;
+  cachedTokenKey = tokenKey;
   const parsedExpiry = payload.expires_at ? Date.parse(payload.expires_at) : NaN;
   cachedAccessTokenExpiryMs = Number.isFinite(parsedExpiry) ? parsedExpiry : now + 25 * 60 * 1000;
 
@@ -111,7 +167,9 @@ export async function createAirwallexPaymentLink(params: {
 }): Promise<AirwallexPaymentLinkResponse> {
   const { token, config } = await getAccessToken();
 
-  const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
+  const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000)
+    .toISOString()
+    .replace(/\.\d{3}Z$/, 'Z');
   const body = {
     amount: Number(params.amountCad.toFixed(2)),
     currency: 'CAD',
@@ -141,12 +199,23 @@ export async function createAirwallexPaymentLink(params: {
 
   const text = await response.text();
   if (!response.ok) {
-    throw new Error(`Airwallex checkout creation failed (HTTP ${response.status}): ${text.slice(0, 240)}`);
+    const parsedErr = parseAirwallexErrorText(text);
+    throw new AirwallexApiError(
+      parsedErr.message || `Airwallex checkout creation failed (HTTP ${response.status}).`,
+      {
+        httpStatus: response.status,
+        airwallexCode: parsedErr.code,
+        environment: config.environment,
+      }
+    );
   }
 
   const parsed = JSON.parse(text) as AirwallexPaymentLinkResponse;
   if (!parsed.id || !parsed.url || !isTrustedAirwallexCheckoutUrl(parsed.url)) {
-    throw new Error('Airwallex returned an invalid or untrusted checkout URL.');
+    throw new AirwallexApiError('Airwallex returned an invalid or untrusted checkout URL.', {
+      httpStatus: 502,
+      environment: config.environment,
+    });
   }
   return parsed;
 }
