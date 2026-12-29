@@ -40,7 +40,6 @@ import { GenerateInvoiceView } from './components/GenerateInvoiceView';
 import { InvoiceHistoryView } from './components/InvoiceHistoryView';
 import { MergeInvoicesView } from './components/MergeInvoicesView';
 import { CompanyInfoView } from './components/CompanyInfoView';
-import { PromoVideoModal } from './components/PromoVideoModal';
 
 const SECTION_LABELS: Record<AppSection, string> = {
   generate: 'Generate Invoice',
@@ -91,7 +90,6 @@ function WorkspaceApp() {
 
   const [activeSection, setActiveSection] = React.useState<AppSection>('generate');
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
-  const [promoOpen, setPromoOpen] = React.useState(false);
 
   const [company, setCompany] = React.useState<CompanyProfile>(() =>
     createEmptyCompanyProfile('')
@@ -311,7 +309,7 @@ function WorkspaceApp() {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen bg-[#F7F8FA] flex items-center justify-center">
+      <div className="min-h-[100dvh] bg-[#F7F8FA] flex items-center justify-center">
         <Loader2 className="w-5 h-5 animate-spin accent-text" />
       </div>
     );
@@ -319,27 +317,23 @@ function WorkspaceApp() {
 
   if (!user) {
     return (
-      <>
-        <AuthGate
-          onGoogleSignIn={handleGoogleSignIn}
-          onEmailSignIn={handleEmailSignIn}
-          onEmailSignUp={handleEmailSignUp}
-          onResetPassword={handleResetPassword}
-          loading={signingIn}
-          error={authError}
-          onClearError={() => setAuthError(null)}
-          onOpenPromoAd={() => setPromoOpen(true)}
-        />
-        <PromoVideoModal open={promoOpen} onClose={() => setPromoOpen(false)} />
-      </>
+      <AuthGate
+        onGoogleSignIn={handleGoogleSignIn}
+        onEmailSignIn={handleEmailSignIn}
+        onEmailSignUp={handleEmailSignUp}
+        onResetPassword={handleResetPassword}
+        loading={signingIn}
+        error={authError}
+        onClearError={() => setAuthError(null)}
+      />
     );
   }
 
   // Require email verification before accessing database records (enforced by firestore.rules)
   if (!user.emailVerified) {
     return (
-      <div className="min-h-screen bg-[#F7F8FA] flex flex-col">
-        <header className="h-14 border-b border-neutral-200 bg-white px-6 flex items-center justify-between">
+      <div className="min-h-[100dvh] bg-[#F7F8FA] flex flex-col pt-safe pb-safe">
+        <header className="h-14 border-b border-neutral-200 bg-white px-4 sm:px-6 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <BrandMark size="sm" />
             <span className="font-semibold text-[15px] text-neutral-900">Loadsy</span>
@@ -347,31 +341,31 @@ function WorkspaceApp() {
           <button
             type="button"
             onClick={() => void handleSignOut()}
-            className="text-xs font-medium text-neutral-600 hover:text-neutral-900 cursor-pointer"
+            className="min-h-[44px] px-2 text-xs font-medium text-neutral-600 hover:text-neutral-900 cursor-pointer"
           >
             Sign out
           </button>
         </header>
-        <main className="flex-1 flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white border border-neutral-200 rounded-xl p-8">
+        <main className="flex-1 flex items-center justify-center p-4 sm:p-6">
+          <div className="max-w-md w-full bg-white border border-neutral-200 rounded-xl p-6 sm:p-8">
             <div className="w-10 h-10 rounded-lg accent-soft-surface border flex items-center justify-center mb-4">
               <MailCheck className="w-5 h-5" />
             </div>
             <h1 className="text-xl font-semibold text-neutral-900 mb-2">Verify your email</h1>
             <p className="text-sm text-neutral-600 leading-relaxed mb-5">
-              We sent a verification link to <span className="font-medium text-neutral-900">{user.email}</span>. Click it to unlock your private billing workspace and saved invoice history.
+              We sent a verification link to <span className="font-medium text-neutral-900 break-all">{user.email}</span>. Click it to unlock your private billing workspace and saved invoice history.
             </p>
             {verificationNotice && (
               <p className="text-xs text-neutral-700 bg-neutral-50 border border-neutral-200 rounded-lg p-3 mb-5">
                 {verificationNotice}
               </p>
             )}
-            <div className="flex flex-wrap gap-2.5">
+            <div className="flex flex-col sm:flex-row gap-2.5">
               <button
                 type="button"
                 disabled={checkingVerify}
                 onClick={() => void handleRefreshVerification()}
-                className="accent-btn inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium cursor-pointer disabled:opacity-60"
+                className="accent-btn inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-lg text-sm font-medium cursor-pointer disabled:opacity-60"
               >
                 <RefreshCw className={`w-4 h-4 ${checkingVerify ? 'animate-spin' : ''}`} />
                 I&apos;ve verified my email
@@ -379,7 +373,7 @@ function WorkspaceApp() {
               <button
                 type="button"
                 onClick={() => void handleResendVerification()}
-                className="px-4 py-2 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-sm font-medium text-neutral-700 cursor-pointer"
+                className="min-h-[44px] px-4 py-2.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-sm font-medium text-neutral-700 cursor-pointer"
               >
                 Resend email
               </button>
@@ -394,7 +388,7 @@ function WorkspaceApp() {
   }
 
   return (
-    <div className="min-h-screen flex bg-[#F7F8FA] text-neutral-900">
+    <div className="min-h-[100dvh] flex bg-[#F7F8FA] text-neutral-900">
       <Sidebar
         activeSection={activeSection}
         onSelectSection={setActiveSection}
@@ -405,21 +399,20 @@ function WorkspaceApp() {
         userEmail={user.email || ''}
         accentTheme={accentTheme}
         onChangeTheme={(t) => void handleChangeTheme(t)}
-        onOpenPromoAd={() => setPromoOpen(true)}
         onSignOut={() => void handleSignOut()}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
 
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Clean single-row breadcrumb top bar */}
-        <header className="h-14 bg-white border-b border-neutral-200 px-5 sm:px-8 flex items-center justify-between gap-4 sticky top-0 z-20 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
+        {/* Clean single-row breadcrumb top bar (compact on mobile to respect 15% sticky cap) */}
+        <header className="h-12 lg:h-14 pt-safe bg-white/95 backdrop-blur-md border-b border-neutral-200 px-3 sm:px-8 flex items-center justify-between gap-3 sticky top-0 z-20 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              aria-label="Open navigation menu"
-              className="lg:hidden p-1.5 -ml-1.5 rounded-lg text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 cursor-pointer shrink-0"
+              aria-label="Open account menu"
+              className="lg:hidden min-h-[44px] min-w-[44px] -ml-2 flex items-center justify-center rounded-lg text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 cursor-pointer shrink-0"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -432,9 +425,9 @@ function WorkspaceApp() {
               />
             </div>
 
-            <div className="flex items-center gap-2 text-[13.5px] min-w-0 whitespace-nowrap">
-              <span className="hidden sm:inline text-neutral-400">Freight Billing</span>
-              <span className="hidden sm:inline text-neutral-300" aria-hidden="true">/</span>
+            <div className="flex items-center gap-2 text-[14px] lg:text-[13.5px] min-w-0 whitespace-nowrap">
+              <span className="hidden lg:inline text-neutral-400">Freight Billing</span>
+              <span className="hidden lg:inline text-neutral-300" aria-hidden="true">/</span>
               <span className="font-semibold text-neutral-900 truncate">
                 {SECTION_LABELS[activeSection]}
               </span>
@@ -445,15 +438,16 @@ function WorkspaceApp() {
             <button
               type="button"
               onClick={() => setActiveSection('generate')}
-              className="accent-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap shrink-0"
+              className="accent-btn inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap shrink-0"
             >
               <FileUp className="w-3.5 h-3.5" />
-              Upload Rate Con
+              <span className="hidden sm:inline">Upload Rate Con</span>
+              <span className="sm:hidden">New</span>
             </button>
           )}
         </header>
 
-        <main className="flex-1 min-w-0">
+        <main className="flex-1 min-w-0 pb-20 lg:pb-0">
           {activeSection === 'generate' && (
             <GenerateInvoiceView
               company={company}
@@ -500,12 +494,10 @@ function WorkspaceApp() {
           )}
         </main>
 
-        <footer className="py-4 px-6 border-t border-neutral-200/70 text-center text-xs text-neutral-500">
+        <footer className="hidden lg:block py-4 px-6 border-t border-neutral-200/70 text-center text-xs text-neutral-500">
           Powered by <span className="font-semibold text-neutral-700">Loadsy</span>
         </footer>
       </div>
-
-      <PromoVideoModal open={promoOpen} onClose={() => setPromoOpen(false)} />
     </div>
   );
 }

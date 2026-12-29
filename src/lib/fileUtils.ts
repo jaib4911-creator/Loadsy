@@ -12,15 +12,50 @@ export async function computeFileSha256(file: File): Promise<string> {
 }
 
 export function downloadPdfBytes(bytes: Uint8Array, filename: string): void {
+  const safeName = filename.endsWith('.pdf') ? filename : `${filename}.pdf`;
   const blob = new Blob([bytes.buffer as ArrayBuffer], { type: 'application/pdf' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = filename.endsWith('.pdf') ? filename : `${filename}.pdf`;
+  link.download = safeName;
+  link.rel = 'noopener';
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  // Keep blob URL alive long enough for iPhone Safari's Download confirmation sheet
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+export function canSharePdfFiles(): boolean {
+  if (typeof navigator === 'undefined' || typeof navigator.share !== 'function' || typeof File === 'undefined') {
+    return false;
+  }
+  try {
+    const probe = new File(['%PDF-1.4'], 'test.pdf', { type: 'application/pdf' });
+    return typeof navigator.canShare === 'function' && navigator.canShare({ files: [probe] });
+  } catch {
+    return false;
+  }
+}
+
+export async function sharePdfBytes(bytes: Uint8Array, filename: string, title?: string): Promise<boolean> {
+  const safeName = filename.endsWith('.pdf') ? filename : `${filename}.pdf`;
+  try {
+    const file = new File([bytes.buffer as ArrayBuffer], safeName, { type: 'application/pdf' });
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      await navigator.share({
+        title: title || safeName,
+        files: [file],
+      });
+      return true;
+    }
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      return true;
+    }
+  }
+  downloadPdfBytes(bytes, safeName);
+  return false;
 }
 
 export function createPdfObjectUrl(bytes: Uint8Array): string {

@@ -12,10 +12,12 @@ import {
   AlertCircle,
   Upload,
   FileText,
+  Camera,
+  Share2,
 } from 'lucide-react';
 import { formatMoney, type AccentTheme, type InvoiceRecord } from '../types';
 import { mergePacketToPdfBytes, type PacketMergeItem } from '../lib/pdf';
-import { downloadPdfBytes, formatFileSize } from '../lib/fileUtils';
+import { canSharePdfFiles, downloadPdfBytes, formatFileSize, sharePdfBytes } from '../lib/fileUtils';
 import { PdfCanvasViewer } from './PdfCanvasViewer';
 
 interface MergeInvoicesViewProps {
@@ -55,6 +57,8 @@ export function MergeInvoicesView({
   const [error, setError] = React.useState<string | null>(null);
   const [pendingUploadTag, setPendingUploadTag] = React.useState<PacketDocTag>('Rate Con');
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+  const cameraInputRef = React.useRef<HTMLInputElement | null>(null);
+  const nativeShareAvailable = React.useMemo(() => canSharePdfFiles(), []);
 
   React.useEffect(() => {
     setMergedBytes(null);
@@ -244,9 +248,9 @@ export function MergeInvoicesView({
   };
 
   return (
-    <div className="max-w-[1220px] mx-auto px-6 sm:px-10 py-10">
-      <div className="mb-7">
-        <h1 className="text-[28px] font-semibold text-neutral-900 tracking-tight mb-1">
+    <div className="max-w-[1220px] mx-auto px-4 sm:px-10 py-6 sm:py-10">
+      <div className="mb-6 sm:mb-7">
+        <h1 className="text-[24px] sm:text-[28px] font-semibold text-neutral-900 tracking-tight mb-1">
           Merge Invoices & Packet Documents
         </h1>
         <p className="text-sm text-neutral-500">
@@ -261,10 +265,10 @@ export function MergeInvoicesView({
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_390px] gap-6 items-start">
-        <div className="space-y-6">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_390px] gap-5 sm:gap-6 items-start">
+        <div className="space-y-5 sm:space-y-6">
           {/* Upload Rate Con / POD / Invoice PDFs */}
-          <section className="bg-white border border-neutral-200 rounded-xl p-6">
+          <section className="bg-white border border-neutral-200 rounded-xl p-4 sm:p-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
               <div>
                 <h2 className="text-[15px] font-semibold text-neutral-900">
@@ -274,13 +278,13 @@ export function MergeInvoicesView({
                   Add external PDF files or scans (JPG, PNG, WEBP up to 20 MB each) to combine with your invoice.
                 </p>
               </div>
-              <div className="inline-flex items-center gap-1 p-1 bg-neutral-100 rounded-lg shrink-0 self-start sm:self-auto">
+              <div className="grid grid-cols-4 w-full sm:inline-flex sm:w-auto items-center gap-1 p-1 bg-neutral-100 rounded-lg shrink-0 self-start sm:self-auto">
                 {(['Rate Con', 'POD', 'Invoice', 'Other'] as PacketDocTag[]).map((tag) => (
                   <button
                     key={tag}
                     type="button"
                     onClick={() => setPendingUploadTag(tag)}
-                    className={`px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer whitespace-nowrap ${
+                    className={`min-h-[34px] sm:min-h-0 px-2 sm:px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer whitespace-nowrap ${
                       pendingUploadTag === tag
                         ? 'bg-white text-neutral-900 shadow-sm'
                         : 'text-neutral-600 hover:text-neutral-900'
@@ -297,6 +301,17 @@ export function MergeInvoicesView({
               type="file"
               multiple
               accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+              onChange={(e) => {
+                if (e.target.files) void addUploadedFiles(e.target.files);
+                e.target.value = '';
+              }}
+              className="hidden"
+            />
+            <input
+              ref={cameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
               onChange={(e) => {
                 if (e.target.files) void addUploadedFiles(e.target.files);
                 e.target.value = '';
@@ -321,7 +336,7 @@ export function MergeInvoicesView({
                 setDragActive(false);
                 if (e.dataTransfer.files) void addUploadedFiles(e.dataTransfer.files);
               }}
-              className={`rounded-xl border-2 border-dashed px-6 py-9 text-center transition-colors ${
+              className={`rounded-xl border-2 border-dashed px-4 sm:px-6 py-7 sm:py-9 text-center transition-colors ${
                 dragActive
                   ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
                   : 'border-neutral-200 hover:border-neutral-300'
@@ -329,19 +344,30 @@ export function MergeInvoicesView({
             >
               <Upload className="w-5 h-5 accent-text mx-auto mb-2.5" />
               <p className="text-sm font-medium text-neutral-900 mb-1">
-                Drop {pendingUploadTag} PDFs or images here
+                <span className="hidden sm:inline">Drop {pendingUploadTag} PDFs or images here</span>
+                <span className="sm:hidden">Add {pendingUploadTag} PDFs or photos</span>
               </p>
               <p className="text-xs text-neutral-500 mb-4">
-                You can drop multiple files at once (e.g., Rate Con + POD + Lumper receipt)
+                You can add multiple files at once (e.g., Rate Con + POD + Lumper receipt)
               </p>
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="accent-btn inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap"
-              >
-                <FileText className="w-3.5 h-3.5" />
-                Add {pendingUploadTag} files
-              </button>
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="accent-btn min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  Add {pendingUploadTag} files
+                </button>
+                <button
+                  type="button"
+                  onClick={() => cameraInputRef.current?.click()}
+                  className="sm:hidden min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-neutral-200 bg-white active:bg-neutral-50 text-xs font-medium text-neutral-800 cursor-pointer whitespace-nowrap"
+                >
+                  <Camera className="w-4 h-4 accent-text" />
+                  Take photo of {pendingUploadTag}
+                </button>
+              </div>
             </div>
           </section>
 
@@ -435,7 +461,7 @@ export function MergeInvoicesView({
         </div>
 
         {/* Right: Ordered Merge Packet Queue */}
-        <aside className="bg-white border border-neutral-200 rounded-xl p-6 space-y-5 lg:sticky lg:top-8">
+        <aside className="bg-white border border-neutral-200 rounded-xl p-4 sm:p-6 space-y-5 lg:sticky lg:top-8">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-[15px] font-semibold text-neutral-900">Combined PDF order</h2>
@@ -483,26 +509,26 @@ export function MergeInvoicesView({
                         disabled={idx === 0}
                         onClick={() => moveItem(idx, -1)}
                         aria-label={`Move ${entry.title} up`}
-                        className="p-1 rounded text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 disabled:opacity-30 cursor-pointer"
+                        className="min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 sm:p-1 flex items-center justify-center rounded text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 disabled:opacity-30 cursor-pointer"
                       >
-                        <ArrowUp className="w-3.5 h-3.5" />
+                        <ArrowUp className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                       </button>
                       <button
                         type="button"
                         disabled={idx === queue.length - 1}
                         onClick={() => moveItem(idx, 1)}
                         aria-label={`Move ${entry.title} down`}
-                        className="p-1 rounded text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 disabled:opacity-30 cursor-pointer"
+                        className="min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 sm:p-1 flex items-center justify-center rounded text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 disabled:opacity-30 cursor-pointer"
                       >
-                        <ArrowDown className="w-3.5 h-3.5" />
+                        <ArrowDown className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                       </button>
                       <button
                         type="button"
                         onClick={() => removeItem(entry.uid)}
                         aria-label={`Remove ${entry.title}`}
-                        className="p-1 rounded text-neutral-500 hover:text-red-700 hover:bg-red-50 cursor-pointer"
+                        className="min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 sm:p-1 flex items-center justify-center rounded text-neutral-500 hover:text-red-700 hover:bg-red-50 cursor-pointer"
                       >
-                        <X className="w-3.5 h-3.5" />
+                        <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                       </button>
                     </div>
                   </div>
@@ -511,7 +537,7 @@ export function MergeInvoicesView({
                       value={entry.docTag}
                       onChange={(e) => updateTag(entry.uid, e.target.value as PacketDocTag)}
                       aria-label="Document type label"
-                      className="text-[11px] text-neutral-600 border border-neutral-200 rounded px-2 py-0.5 bg-neutral-50"
+                      className="text-[11px] text-neutral-600 border border-neutral-200 rounded px-2 py-1 sm:py-0.5 bg-neutral-50"
                     >
                       <option value="Invoice">Invoice</option>
                       <option value="Rate Con">Rate Con</option>
@@ -529,7 +555,7 @@ export function MergeInvoicesView({
               type="button"
               disabled={merging || queue.length < 2}
               onClick={() => void buildMerged(false)}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-sm font-medium text-neutral-700 cursor-pointer disabled:opacity-50"
+              className="w-full min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-sm font-medium text-neutral-700 cursor-pointer disabled:opacity-50"
             >
               {merging ? <Loader2 className="w-4 h-4 animate-spin" /> : <Eye className="w-4 h-4" />}
               Preview merged PDF
@@ -538,7 +564,7 @@ export function MergeInvoicesView({
               type="button"
               disabled={merging || queue.length < 2}
               onClick={() => void buildMerged(true)}
-              className="w-full accent-btn inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium cursor-pointer disabled:opacity-50"
+              className="w-full min-h-[44px] sm:min-h-0 accent-btn inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium cursor-pointer disabled:opacity-50"
             >
               {merging ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
               Download merged PDF
@@ -549,8 +575,8 @@ export function MergeInvoicesView({
 
       {/* Inline Combined PDF Preview */}
       {mergedBytes && (
-        <section className="mt-8 bg-white border border-neutral-200 rounded-xl overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-neutral-200 flex items-center justify-between gap-4">
+        <section className="mt-6 sm:mt-8 bg-white border border-neutral-200 rounded-xl overflow-hidden">
+          <div className="px-4 sm:px-5 py-3.5 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-[15px] font-semibold text-neutral-900">
                 Combined PDF preview
@@ -559,16 +585,35 @@ export function MergeInvoicesView({
                 {queue.length} documents merged in exact order above
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => void buildMerged(true)}
-              className="accent-btn inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap"
-            >
-              <Download className="w-3.5 h-3.5" />
-              Download PDF
-            </button>
+            <div className="flex items-center gap-2">
+              {nativeShareAvailable && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const stamp = new Date().toISOString().slice(0, 10);
+                    void sharePdfBytes(
+                      mergedBytes,
+                      `Freight_Packet_${queue.length}_docs_${stamp}.pdf`,
+                      'Merged Freight Packet'
+                    );
+                  }}
+                  className="min-h-[40px] sm:min-h-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-700 cursor-pointer whitespace-nowrap"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  Share
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => void buildMerged(true)}
+                className="accent-btn min-h-[40px] sm:min-h-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Download PDF
+              </button>
+            </div>
           </div>
-          <PdfCanvasViewer pdfBytes={mergedBytes} className="w-full h-[680px]" />
+          <PdfCanvasViewer pdfBytes={mergedBytes} className="w-full h-[62dvh] sm:h-[680px]" />
         </section>
       )}
     </div>

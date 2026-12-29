@@ -4,7 +4,6 @@ import {
   History,
   Layers,
   Building2,
-  Film,
   LogOut,
   X,
 } from 'lucide-react';
@@ -21,7 +20,6 @@ interface SidebarProps {
   userEmail: string;
   accentTheme: AccentTheme;
   onChangeTheme: (theme: AccentTheme) => void;
-  onOpenPromoAd: () => void;
   onSignOut: () => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
@@ -30,12 +28,13 @@ interface SidebarProps {
 const NAV_ITEMS: Array<{
   id: AppSection;
   label: string;
+  mobileLabel: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: 'generate', label: 'Generate Invoice', icon: FileUp },
-  { id: 'history', label: 'Invoice History', icon: History },
-  { id: 'merge', label: 'Merge', icon: Layers },
-  { id: 'company', label: 'Company Information', icon: Building2 },
+  { id: 'generate', label: 'Generate Invoice', mobileLabel: 'Generate', icon: FileUp },
+  { id: 'history', label: 'Invoice History', mobileLabel: 'History', icon: History },
+  { id: 'merge', label: 'Merge', mobileLabel: 'Merge', icon: Layers },
+  { id: 'company', label: 'Company Information', mobileLabel: 'Company', icon: Building2 },
 ];
 
 const THEME_ORDER: AccentTheme[] = ['burgundy', 'navy', 'forest', 'slate'];
@@ -50,7 +49,6 @@ export function Sidebar({
   userEmail,
   accentTheme,
   onChangeTheme,
-  onOpenPromoAd,
   onSignOut,
   mobileOpen,
   onCloseMobile,
@@ -58,10 +56,11 @@ export function Sidebar({
   const handleSelect = (id: AppSection) => {
     onSelectSection(id);
     onCloseMobile();
+    window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
   const sidebarContent = (
-    <div className="h-full flex flex-col bg-white border-r border-neutral-200 select-none">
+    <div className="h-full flex flex-col bg-white border-r border-neutral-200 select-none pt-safe pb-safe">
       {/* Brand header */}
       <div className="h-14 px-5 flex items-center justify-between border-b border-neutral-100 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -74,14 +73,14 @@ export function Sidebar({
           type="button"
           onClick={onCloseMobile}
           aria-label="Close navigation menu"
-          className="lg:hidden p-1.5 rounded-md text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 cursor-pointer"
+          className="lg:hidden min-h-[44px] min-w-[44px] -mr-2 flex items-center justify-center rounded-md text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 cursor-pointer"
         >
-          <X className="w-4 h-4" />
+          <X className="w-5 h-5" />
         </button>
       </div>
 
       {/* Primary navigation — strictly 4 sections */}
-      <nav className="flex-1 px-3 py-5 space-y-1" aria-label="Main navigation">
+      <nav className="flex-1 px-3 py-5 space-y-1 overflow-y-auto" aria-label="Main navigation">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = activeSection === item.id;
@@ -90,7 +89,7 @@ export function Sidebar({
               key={item.id}
               type="button"
               onClick={() => handleSelect(item.id)}
-              className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-lg text-[13.5px] font-medium cursor-pointer whitespace-nowrap ${
+              className={`w-full min-h-[44px] flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-lg text-[14px] lg:text-[13.5px] font-medium cursor-pointer whitespace-nowrap ${
                 isActive
                   ? 'accent-nav-active'
                   : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100'
@@ -118,7 +117,7 @@ export function Sidebar({
       <div className="border-t border-neutral-200 px-4 py-4 space-y-3.5 shrink-0">
         <div className="flex items-center justify-between">
           <span className="text-xs text-neutral-500">Theme</span>
-          <div className="flex items-center gap-1.5" role="group" aria-label="Accent color theme">
+          <div className="flex items-center gap-2" role="group" aria-label="Accent color theme">
             {THEME_ORDER.map((themeKey) => {
               const t = ACCENT_THEMES[themeKey];
               const selected = accentTheme === themeKey;
@@ -130,12 +129,12 @@ export function Sidebar({
                   aria-label={`Use ${t.label} accent theme`}
                   aria-pressed={selected}
                   onClick={() => onChangeTheme(themeKey)}
-                  className={`w-4.5 h-4.5 rounded-full cursor-pointer transition-transform ${
+                  className={`w-6 h-6 lg:w-4.5 lg:h-4.5 rounded-full cursor-pointer transition-transform ${
                     selected ? 'scale-105 ring-2 ring-offset-2' : 'opacity-80 hover:opacity-100'
                   }`}
                   style={{
                     backgroundColor: t.primary,
-                    ...(selected ? { '--tw-ring-color': t.primary } as React.CSSProperties : {}),
+                    ...(selected ? ({ '--tw-ring-color': t.primary } as React.CSSProperties) : {}),
                   }}
                 />
               );
@@ -150,28 +149,14 @@ export function Sidebar({
           <p className="text-xs text-neutral-500 truncate">{userEmail}</p>
         </div>
 
-        <div className="space-y-2">
-          <button
-            type="button"
-            onClick={() => {
-              onOpenPromoAd();
-              onCloseMobile();
-            }}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-[13px] font-medium text-neutral-700 cursor-pointer whitespace-nowrap"
-          >
-            <Film className="w-3.5 h-3.5 shrink-0" />
-            Promo Video Ad
-          </button>
-
-          <button
-            type="button"
-            onClick={onSignOut}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 text-[13px] font-medium text-neutral-700 cursor-pointer whitespace-nowrap"
-          >
-            <LogOut className="w-3.5 h-3.5 shrink-0" />
-            Sign out
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onSignOut}
+          className="w-full min-h-[44px] lg:min-h-0 flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 text-[13px] font-medium text-neutral-700 cursor-pointer whitespace-nowrap"
+        >
+          <LogOut className="w-3.5 h-3.5 shrink-0" />
+          Sign out
+        </button>
 
         <p className="text-center text-[11px] text-neutral-400 pt-0.5">
           Powered by <span className="font-semibold text-neutral-600">Loadsy</span>
@@ -187,19 +172,55 @@ export function Sidebar({
         {sidebarContent}
       </aside>
 
-      {/* Mobile drawer */}
+      {/* Mobile slide-out drawer (account, theme, sign out) */}
       {mobileOpen && (
         <div className="lg:hidden fixed inset-0 z-50 flex">
           <div
-            className="fixed inset-0 bg-neutral-900/35"
+            className="fixed inset-0 bg-neutral-900/40 backdrop-blur-[1px]"
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <aside className="relative w-[272px] max-w-[85vw] h-full shadow-xl z-10">
+          <aside className="relative w-[280px] max-w-[85vw] h-[100dvh] shadow-xl z-10">
             {sidebarContent}
           </aside>
         </div>
       )}
+
+      {/* Mobile fixed bottom tab bar — thumb-zone navigation for iPhone & Android */}
+      <nav
+        aria-label="Mobile navigation"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-neutral-200 pb-safe"
+      >
+        <div className="grid grid-cols-4 h-14">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeSection === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleSelect(item.id)}
+                aria-current={isActive ? 'page' : undefined}
+                className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] px-1 cursor-pointer transition-colors ${
+                  isActive ? 'accent-text' : 'text-neutral-500 active:text-neutral-900'
+                }`}
+              >
+                <span className="relative flex items-center justify-center">
+                  <Icon className="w-5 h-5" />
+                  {item.id === 'history' && invoiceCount > 0 && (
+                    <span className="ml-0.5 text-[10px] font-mono font-semibold tabular-nums">
+                      {invoiceCount > 99 ? '99+' : invoiceCount}
+                    </span>
+                  )}
+                </span>
+                <span className={`text-[10.5px] leading-tight whitespace-nowrap ${isActive ? 'font-semibold' : 'font-medium'}`}>
+                  {item.mobileLabel}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
     </>
   );
 }

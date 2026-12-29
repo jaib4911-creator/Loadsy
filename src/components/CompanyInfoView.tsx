@@ -101,9 +101,9 @@ export function CompanyInfoView({
   const selectedTemplate: InvoiceTemplate = form.defaultTemplate || 'classic';
 
   return (
-    <div className="max-w-[920px] mx-auto px-6 sm:px-10 py-10">
-      <div className="mb-7">
-        <h1 className="text-[28px] font-semibold text-neutral-900 tracking-tight mb-1">
+    <div className="max-w-[920px] mx-auto px-4 sm:px-10 py-6 sm:py-10">
+      <div className="mb-6 sm:mb-7">
+        <h1 className="text-[24px] sm:text-[28px] font-semibold text-neutral-900 tracking-tight mb-1">
           Company Information
         </h1>
         <p className="text-sm text-neutral-500">
@@ -111,7 +111,7 @@ export function CompanyInfoView({
         </p>
       </div>
 
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-6">
+      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5 sm:space-y-6">
         {error && (
           <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 flex items-center gap-2.5 text-sm text-red-800">
             <AlertCircle className="w-4 h-4 shrink-0" />
@@ -127,7 +127,7 @@ export function CompanyInfoView({
         )}
 
         {/* Identity & Logo */}
-        <section className="bg-white border border-neutral-200 rounded-xl p-6 space-y-5">
+        <section className="bg-white border border-neutral-200 rounded-xl p-4 sm:p-6 space-y-5">
           <h2 className="text-[15px] font-semibold text-neutral-900">Company profile & logo</h2>
 
           <div className="flex flex-col sm:flex-row sm:items-center gap-5 pb-5 border-b border-neutral-100">
@@ -150,7 +150,7 @@ export function CompanyInfoView({
               <button
                 type="button"
                 onClick={() => logoInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-700 cursor-pointer whitespace-nowrap"
+                className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-700 cursor-pointer whitespace-nowrap"
               >
                 <Upload className="w-3.5 h-3.5" />
                 Upload logo
@@ -160,7 +160,7 @@ export function CompanyInfoView({
                   type="button"
                   onClick={() => update('logoDataUrl', '')}
                   aria-label="Remove logo"
-                  className="p-2 rounded-lg border border-neutral-200 text-neutral-500 hover:text-red-700 hover:border-red-200 hover:bg-red-50 cursor-pointer"
+                  className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-2 flex items-center justify-center rounded-lg border border-neutral-200 text-neutral-500 hover:text-red-700 hover:border-red-200 hover:bg-red-50 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -214,7 +214,7 @@ export function CompanyInfoView({
         </section>
 
         {/* Operating Authorities: MC / DOT / NSC */}
-        <section className="bg-white border border-neutral-200 rounded-xl p-6 space-y-4">
+        <section className="bg-white border border-neutral-200 rounded-xl p-4 sm:p-6 space-y-4">
           <div>
             <h2 className="text-[15px] font-semibold text-neutral-900">
               Carrier operating authorities (MC / DOT / NSC)
@@ -256,7 +256,7 @@ export function CompanyInfoView({
         </section>
 
         {/* Canadian Tax & Registration */}
-        <section className="bg-white border border-neutral-200 rounded-xl p-6 space-y-5">
+        <section className="bg-white border border-neutral-200 rounded-xl p-4 sm:p-6 space-y-5">
           <div>
             <h2 className="text-[15px] font-semibold text-neutral-900">
               Tax & business registration
@@ -360,7 +360,7 @@ export function CompanyInfoView({
         </section>
 
         {/* Default Invoice Format (4 templates) */}
-        <section className="bg-white border border-neutral-200 rounded-xl p-6 space-y-4">
+        <section className="bg-white border border-neutral-200 rounded-xl p-4 sm:p-6 space-y-4">
           <div>
             <h2 className="text-[15px] font-semibold text-neutral-900">Default invoice format</h2>
             <p className="text-xs text-neutral-500 mt-0.5">
@@ -397,7 +397,7 @@ export function CompanyInfoView({
         </section>
 
         {/* Invoice Defaults */}
-        <section className="bg-white border border-neutral-200 rounded-xl p-6 space-y-4">
+        <section className="bg-white border border-neutral-200 rounded-xl p-4 sm:p-6 space-y-4">
           <h2 className="text-[15px] font-semibold text-neutral-900">Invoice defaults</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <Field label="Default payment terms">
@@ -471,7 +471,7 @@ export function CompanyInfoView({
           <button
             type="submit"
             disabled={saving}
-            className="accent-btn inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium cursor-pointer disabled:opacity-60 whitespace-nowrap"
+            className="w-full sm:w-auto min-h-[44px] sm:min-h-0 accent-btn inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium cursor-pointer disabled:opacity-60 whitespace-nowrap"
           >
             {saving && <Loader2 className="w-4 h-4 animate-spin" />}
             {saving ? 'Saving...' : 'Save company information'}
@@ -480,7 +480,7 @@ export function CompanyInfoView({
       </form>
 
       {/* Self-Learned Broker Memory */}
-      <section className="mt-8 bg-white border border-neutral-200 rounded-xl p-6 space-y-4">
+      <section className="mt-6 sm:mt-8 bg-white border border-neutral-200 rounded-xl p-4 sm:p-6 space-y-4">
         <div className="flex items-baseline justify-between gap-4">
           <div>
             <h2 className="text-[15px] font-semibold text-neutral-900">
@@ -544,12 +544,12 @@ export function CompanyInfoView({
                         setDeletingBrokerId(null);
                       }
                     }}
-                    className="p-1.5 rounded-lg text-neutral-400 hover:text-red-700 hover:bg-red-50 cursor-pointer shrink-0 disabled:opacity-40"
+                    className="min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 p-1.5 flex items-center justify-center rounded-lg text-neutral-400 hover:text-red-700 hover:bg-red-50 cursor-pointer shrink-0 disabled:opacity-40"
                   >
                     {deletingBrokerId === b.id ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <Loader2 className="w-4 h-4 sm:w-3.5 sm:h-3.5 animate-spin" />
                     ) : (
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                     )}
                   </button>
                 </li>

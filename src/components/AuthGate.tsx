@@ -84,13 +84,12 @@ interface AuthGateProps {
   loading: boolean;
   error: string | null;
   onClearError: () => void;
-  onOpenPromoAd?: () => void;
 }
 
 type AuthMode = 'signin' | 'signup' | 'reset';
 
 const inputCls =
-  'w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-400 accent-border-focus';
+  'w-full rounded-lg border border-neutral-200 bg-white px-3 py-2.5 sm:py-2 text-sm text-neutral-900 placeholder:text-neutral-400 accent-border-focus';
 
 export function AuthGate({
   onGoogleSignIn,
@@ -100,7 +99,6 @@ export function AuthGate({
   loading,
   error,
   onClearError,
-  onOpenPromoAd,
 }: AuthGateProps) {
   const [mode, setMode] = React.useState<AuthMode>('signin');
   const [name, setName] = React.useState('');
@@ -166,8 +164,8 @@ export function AuthGate({
   const displayError = localError || error;
 
   return (
-    <div className="min-h-screen bg-[#F7F8FA] flex flex-col">
-      <header className="h-14 border-b border-neutral-200 bg-white px-6 flex items-center justify-between">
+    <div className="min-h-[100dvh] bg-[#F7F8FA] flex flex-col pt-safe pb-safe">
+      <header className="h-14 border-b border-neutral-200 bg-white px-4 sm:px-6 flex items-center justify-between">
         <div className="flex items-center gap-2.5 min-w-0">
           <BrandMark size="sm" />
           <span className="font-semibold text-[15px] text-neutral-900 tracking-tight whitespace-nowrap shrink-0">
@@ -179,9 +177,9 @@ export function AuthGate({
         </span>
       </header>
 
-      <main className="flex-1 flex items-center justify-center p-6">
-        <div className="w-full max-w-[440px] bg-white border border-neutral-200 rounded-xl p-7 sm:p-9">
-          <h1 className="text-2xl font-semibold text-neutral-900 tracking-tight mb-1.5">
+      <main className="flex-1 flex items-center justify-center p-4 sm:p-6">
+        <div className="w-full max-w-[440px] bg-white border border-neutral-200 rounded-xl p-5 sm:p-9">
+          <h1 className="text-xl sm:text-2xl font-semibold text-neutral-900 tracking-tight mb-1.5">
             {mode === 'signup'
               ? 'Create your account'
               : mode === 'reset'
@@ -201,7 +199,7 @@ export function AuthGate({
               <button
                 type="button"
                 onClick={() => switchMode('signin')}
-                className={`py-1.5 text-xs font-medium rounded-md cursor-pointer ${
+                className={`min-h-[38px] sm:min-h-0 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
                   mode === 'signin'
                     ? 'bg-white text-neutral-900 shadow-sm'
                     : 'text-neutral-600 hover:text-neutral-900'
@@ -212,7 +210,7 @@ export function AuthGate({
               <button
                 type="button"
                 onClick={() => switchMode('signup')}
-                className={`py-1.5 text-xs font-medium rounded-md cursor-pointer ${
+                className={`min-h-[38px] sm:min-h-0 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
                   mode === 'signup'
                     ? 'bg-white text-neutral-900 shadow-sm'
                     : 'text-neutral-600 hover:text-neutral-900'
@@ -246,7 +244,7 @@ export function AuthGate({
                   autoComplete="name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Ravi Singh"
+                  placeholder="Alex Carter"
                   className={inputCls}
                 />
               </label>
@@ -309,7 +307,7 @@ export function AuthGate({
             <button
               type="submit"
               disabled={loading}
-              className="w-full accent-btn flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium cursor-pointer disabled:opacity-60 mt-1"
+              className="w-full min-h-[44px] sm:min-h-0 accent-btn flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium cursor-pointer disabled:opacity-60 mt-1"
             >
               {loading && <Loader2 className="w-4 h-4 animate-spin" />}
               {mode === 'signup'
@@ -324,7 +322,7 @@ export function AuthGate({
             <button
               type="button"
               onClick={() => switchMode('signin')}
-              className="w-full mt-4 text-xs font-medium text-neutral-600 hover:text-neutral-900 cursor-pointer"
+              className="w-full min-h-[40px] sm:min-h-0 mt-4 text-xs font-medium text-neutral-600 hover:text-neutral-900 cursor-pointer"
             >
               Back to sign in
             </button>
@@ -340,7 +338,7 @@ export function AuthGate({
                 type="button"
                 onClick={() => void onGoogleSignIn()}
                 disabled={loading}
-                className="w-full flex items-center justify-center gap-2.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 px-4 py-2.5 text-sm font-medium text-neutral-800 cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                className="w-full min-h-[44px] sm:min-h-0 flex items-center justify-center gap-2.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 px-4 py-2.5 text-sm font-medium text-neutral-800 cursor-pointer disabled:opacity-60 whitespace-nowrap"
               >
                 <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                   <path
@@ -355,22 +353,8 @@ export function AuthGate({
         </div>
       </main>
 
-      <footer className="py-4 px-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-neutral-500">
-        <span>
-          Powered by <span className="font-semibold text-neutral-700">Loadsy</span>
-        </span>
-        {onOpenPromoAd && (
-          <>
-            <span aria-hidden="true">·</span>
-            <button
-              type="button"
-              onClick={onOpenPromoAd}
-              className="font-medium accent-text hover:underline cursor-pointer whitespace-nowrap"
-            >
-              Watch Promo Video Ad
-            </button>
-          </>
-        )}
+      <footer className="py-4 px-4 text-center text-xs text-neutral-500">
+        Powered by <span className="font-semibold text-neutral-700">Loadsy</span>
       </footer>
     </div>
   );

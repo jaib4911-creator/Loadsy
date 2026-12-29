@@ -84,15 +84,47 @@ function PdfPageCanvas({ pdfDoc, pageNumber, scale }: PageCanvasProps) {
 }
 
 export function PdfCanvasViewer({ pdfBytes, className = '' }: PdfCanvasViewerProps) {
+  const containerRef = React.useRef<HTMLDivElement | null>(null);
   const [pdfDoc, setPdfDoc] = React.useState<PDFDocumentProxy | null>(null);
   const [numPages, setNumPages] = React.useState(0);
+  const [baseScale, setBaseScale] = React.useState(1.15);
   const [scale, setScale] = React.useState(1.15);
+  const userZoomedRef = React.useRef(false);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const updateFitScale = (width: number) => {
+      if (width <= 0) return;
+      const horizontalPadding = width < 640 ? 24 : 56;
+      const fit = Math.min(1.15, Math.max(0.45, (width - horizontalPadding) / 612));
+      const roundedFit = Math.round(fit * 100) / 100;
+      setBaseScale(roundedFit);
+      if (!userZoomedRef.current) {
+        setScale(roundedFit);
+      }
+    };
+
+    updateFitScale(el.clientWidth);
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          updateFitScale(entry.contentRect.width);
+        }
+      });
+      observer.observe(el);
+      return () => observer.disconnect();
+    }
+  }, [loading, pdfDoc]);
+
+  React.useEffect(() => {
     let active = true;
     let loadedDoc: PDFDocumentProxy | null = null;
+    userZoomedRef.current = false;
     setLoading(true);
     setError(null);
     setPdfDoc(null);
@@ -127,9 +159,18 @@ export function PdfCanvasViewer({ pdfBytes, className = '' }: PdfCanvasViewerPro
     };
   }, [pdfBytes]);
 
-  const zoomOut = () => setScale((s) => Math.max(0.65, Math.round((s - 0.15) * 100) / 100));
-  const zoomIn = () => setScale((s) => Math.min(2.2, Math.round((s + 0.15) * 100) / 100));
-  const resetZoom = () => setScale(1.15);
+  const zoomOut = () => {
+    userZoomedRef.current = true;
+    setScale((s) => Math.max(0.45, Math.round((s - 0.15) * 100) / 100));
+  };
+  const zoomIn = () => {
+    userZoomedRef.current = true;
+    setScale((s) => Math.min(2.2, Math.round((s + 0.15) * 100) / 100));
+  };
+  const resetZoom = () => {
+    userZoomedRef.current = false;
+    setScale(baseScale);
+  };
 
   if (loading) {
     return (
@@ -156,43 +197,43 @@ export function PdfCanvasViewer({ pdfBytes, className = '' }: PdfCanvasViewerPro
 
   return (
     <div className={`flex flex-col bg-neutral-100 ${className}`}>
-      <div className="px-4 py-2 bg-white/90 border-b border-neutral-200 flex items-center justify-between gap-3 shrink-0 text-xs text-neutral-600">
+      <div className="px-3 sm:px-4 py-1.5 sm:py-2 bg-white/95 border-b border-neutral-200 flex items-center justify-between gap-3 shrink-0 text-xs text-neutral-600">
         <span className="font-medium tabular-nums">
           {numPages} {numPages === 1 ? 'page' : 'pages'}
         </span>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-0.5 sm:gap-1">
           <button
             type="button"
             onClick={zoomOut}
             aria-label="Zoom out"
-            className="p-1.5 rounded-md hover:bg-neutral-100 text-neutral-600 hover:text-neutral-900 cursor-pointer"
+            className="min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:p-1.5 flex items-center justify-center rounded-md hover:bg-neutral-100 text-neutral-600 hover:text-neutral-900 cursor-pointer"
           >
-            <ZoomOut className="w-3.5 h-3.5" />
+            <ZoomOut className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
           </button>
-          <span className="font-mono tabular-nums w-12 text-center text-[11px]">
-            {Math.round((scale / 1.15) * 100)}%
+          <span className="font-mono tabular-nums w-11 text-center text-[11px]">
+            {Math.round((scale / baseScale) * 100)}%
           </span>
           <button
             type="button"
             onClick={zoomIn}
             aria-label="Zoom in"
-            className="p-1.5 rounded-md hover:bg-neutral-100 text-neutral-600 hover:text-neutral-900 cursor-pointer"
+            className="min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:p-1.5 flex items-center justify-center rounded-md hover:bg-neutral-100 text-neutral-600 hover:text-neutral-900 cursor-pointer"
           >
-            <ZoomIn className="w-3.5 h-3.5" />
+            <ZoomIn className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
           </button>
           <button
             type="button"
             onClick={resetZoom}
             aria-label="Reset zoom"
-            className="p-1.5 rounded-md hover:bg-neutral-100 text-neutral-600 hover:text-neutral-900 cursor-pointer"
+            className="min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:p-1.5 flex items-center justify-center rounded-md hover:bg-neutral-100 text-neutral-600 hover:text-neutral-900 cursor-pointer"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
+            <RotateCcw className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
           </button>
         </div>
       </div>
 
-      <div className="flex-1 overflow-auto p-5 sm:p-7">
-        <div className="flex flex-col items-center gap-5">
+      <div ref={containerRef} className="flex-1 overflow-auto p-3 sm:p-7">
+        <div className="flex flex-col items-center gap-4 sm:gap-5">
           {pdfDoc &&
             Array.from({ length: numPages }, (_, idx) => (
               <div key={idx + 1} className="flex flex-col items-center gap-1.5 max-w-full">

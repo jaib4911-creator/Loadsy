@@ -127,10 +127,10 @@ export function InvoiceHistoryView({
   };
 
   return (
-    <div className="max-w-[1220px] mx-auto px-6 sm:px-10 py-10">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+    <div className="max-w-[1220px] mx-auto px-4 sm:px-10 py-6 sm:py-10">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-5 sm:mb-6">
         <div>
-          <h1 className="text-[30px] font-semibold text-neutral-900 tracking-tight mb-1">
+          <h1 className="text-[24px] sm:text-[30px] font-semibold text-neutral-900 tracking-tight mb-1">
             Invoice History
           </h1>
           <p className="text-sm text-neutral-500">
@@ -140,36 +140,36 @@ export function InvoiceHistoryView({
         <button
           type="button"
           onClick={onGoToGenerate}
-          className="accent-btn inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium cursor-pointer whitespace-nowrap shrink-0"
+          className="hidden sm:inline-flex accent-btn items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium cursor-pointer whitespace-nowrap shrink-0"
         >
           <FileUp className="w-4 h-4" />
           Upload Rate Con
         </button>
       </div>
 
-      {/* 4-column summary strip matching reference screenshot */}
-      <div className="bg-white border border-neutral-200 rounded-xl grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-neutral-200 mb-6 overflow-hidden">
-        <div className="px-5 py-4">
-          <p className="text-xs text-neutral-500 mb-1.5">Invoices generated</p>
-          <p className="font-mono text-2xl font-semibold text-neutral-900 tabular-nums">
+      {/* 4-column summary strip (2x2 on phones, 4-col on desktop) */}
+      <div className="bg-white border border-neutral-200 rounded-xl grid grid-cols-2 lg:grid-cols-4 mb-5 sm:mb-6 overflow-hidden">
+        <div className="px-3.5 py-3 sm:px-5 sm:py-4 border-b border-r lg:border-b-0 border-neutral-200 min-w-0">
+          <p className="text-[11.5px] sm:text-xs text-neutral-500 mb-1 sm:mb-1.5 truncate">Invoices generated</p>
+          <p className="font-mono text-lg sm:text-2xl font-semibold text-neutral-900 tabular-nums truncate">
             {summary.totalCount}
           </p>
         </div>
-        <div className="px-5 py-4">
-          <p className="text-xs text-neutral-500 mb-1.5">Total invoiced (CAD)</p>
-          <p className="font-mono text-2xl font-semibold text-neutral-900 tabular-nums">
+        <div className="px-3.5 py-3 sm:px-5 sm:py-4 border-b lg:border-b-0 lg:border-r border-neutral-200 min-w-0">
+          <p className="text-[11.5px] sm:text-xs text-neutral-500 mb-1 sm:mb-1.5 truncate">Total invoiced (CAD)</p>
+          <p className="font-mono text-lg sm:text-2xl font-semibold text-neutral-900 tabular-nums truncate">
             {formatMoney(summary.totalCad, 'CAD')}
           </p>
         </div>
-        <div className="px-5 py-4">
-          <p className="text-xs text-neutral-500 mb-1.5">Total invoiced (USD)</p>
-          <p className="font-mono text-2xl font-semibold text-neutral-900 tabular-nums">
+        <div className="px-3.5 py-3 sm:px-5 sm:py-4 border-r border-neutral-200 min-w-0">
+          <p className="text-[11.5px] sm:text-xs text-neutral-500 mb-1 sm:mb-1.5 truncate">Total invoiced (USD)</p>
+          <p className="font-mono text-lg sm:text-2xl font-semibold text-neutral-900 tabular-nums truncate">
             US{formatMoney(summary.totalUsd, 'USD').replace('US', '')}
           </p>
         </div>
-        <div className="px-5 py-4">
-          <p className="text-xs text-neutral-500 mb-1.5">Drafts needing review</p>
-          <p className="font-mono text-2xl font-semibold text-amber-700 tabular-nums">
+        <div className="px-3.5 py-3 sm:px-5 sm:py-4 min-w-0">
+          <p className="text-[11.5px] sm:text-xs text-neutral-500 mb-1 sm:mb-1.5 truncate">Drafts needing review</p>
+          <p className="font-mono text-lg sm:text-2xl font-semibold text-amber-700 tabular-nums truncate">
             {summary.draftCount}
           </p>
         </div>
@@ -178,7 +178,7 @@ export function InvoiceHistoryView({
       {/* Search + Segmented Tabs + Date Filter */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
         <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 min-w-0">
-          <div className="relative flex-1 max-w-md min-w-0">
+          <div className="relative flex-1 lg:max-w-md min-w-0">
             <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
@@ -190,23 +190,23 @@ export function InvoiceHistoryView({
             />
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto] sm:flex items-center gap-1.5 sm:gap-2 shrink-0">
             <input
               type="date"
               value={dateFrom}
               aria-label="Filter from date"
               onChange={(e) => setDateFrom(e.target.value)}
-              className="px-2.5 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-mono text-neutral-700 accent-border-focus"
+              className="min-w-0 px-2 sm:px-2.5 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-mono text-neutral-700 accent-border-focus"
             />
-            <span className="text-xs text-neutral-400">to</span>
+            <span className="text-xs text-neutral-400 text-center">to</span>
             <input
               type="date"
               value={dateTo}
               aria-label="Filter to date"
               onChange={(e) => setDateTo(e.target.value)}
-              className="px-2.5 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-mono text-neutral-700 accent-border-focus"
+              className="min-w-0 px-2 sm:px-2.5 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-mono text-neutral-700 accent-border-focus"
             />
-            {(searchQuery || dateFrom || dateTo || statusTab !== 'all') && (
+            {hasFilters ? (
               <button
                 type="button"
                 onClick={() => {
@@ -216,15 +216,17 @@ export function InvoiceHistoryView({
                   setStatusTab('all');
                 }}
                 aria-label="Clear filters"
-                className="p-2 rounded-lg text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 cursor-pointer"
+                className="min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 p-2 flex items-center justify-center rounded-lg text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 cursor-pointer"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
               </button>
+            ) : (
+              <span className="hidden" />
             )}
           </div>
         </div>
 
-        <div className="inline-flex items-center gap-1 p-1 bg-neutral-100 border border-neutral-200/80 rounded-lg self-start lg:self-auto shrink-0">
+        <div className="grid grid-cols-3 w-full sm:inline-flex sm:w-auto items-center gap-1 p-1 bg-neutral-100 border border-neutral-200/80 rounded-lg self-start lg:self-auto shrink-0">
           {([
             { id: 'all', label: 'All' },
             { id: 'ready', label: 'Ready' },
@@ -234,7 +236,7 @@ export function InvoiceHistoryView({
               key={tab.id}
               type="button"
               onClick={() => setStatusTab(tab.id)}
-              className={`px-3.5 py-1.5 text-xs font-medium rounded-md cursor-pointer whitespace-nowrap ${
+              className={`min-h-[36px] sm:min-h-0 px-3.5 py-1.5 text-xs font-medium rounded-md cursor-pointer whitespace-nowrap ${
                 statusTab === tab.id
                   ? 'bg-white text-neutral-900 shadow-sm'
                   : 'text-neutral-600 hover:text-neutral-900'
@@ -252,7 +254,7 @@ export function InvoiceHistoryView({
         </div>
       )}
 
-      {/* Table matching reference layout */}
+      {/* Invoice list: mobile cards (< md) + desktop table (md+) */}
       <div className="bg-white border border-neutral-200 rounded-xl overflow-hidden">
         {loading ? (
           <div className="divide-y divide-neutral-100">
@@ -260,13 +262,13 @@ export function InvoiceHistoryView({
               <div key={i} className="px-5 py-4 flex items-center justify-between gap-4 animate-pulse">
                 <div className="h-4 w-24 bg-neutral-100 rounded" />
                 <div className="h-4 w-44 bg-neutral-100 rounded" />
-                <div className="h-4 w-28 bg-neutral-100 rounded" />
+                <div className="h-4 w-28 bg-neutral-100 rounded hidden sm:block" />
                 <div className="h-4 w-20 bg-neutral-100 rounded" />
               </div>
             ))}
           </div>
         ) : filtered.length === 0 ? (
-          <div className="px-6 py-16 text-center">
+          <div className="px-6 py-14 sm:py-16 text-center">
             <h2 className="text-[15px] font-semibold text-neutral-900 mb-1">
               {hasFilters ? 'No matching invoices' : 'No invoices generated yet'}
             </h2>
@@ -279,7 +281,7 @@ export function InvoiceHistoryView({
               <button
                 type="button"
                 onClick={onGoToGenerate}
-                className="accent-btn inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium cursor-pointer whitespace-nowrap"
+                className="accent-btn min-h-[44px] sm:min-h-0 inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium cursor-pointer whitespace-nowrap"
               >
                 <FileUp className="w-4 h-4" />
                 Upload Rate Con
@@ -287,129 +289,232 @@ export function InvoiceHistoryView({
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-neutral-200 text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">
-                  <th className="py-3.5 px-5 whitespace-nowrap">Invoice #</th>
-                  <th className="py-3.5 px-4 whitespace-nowrap">Load #</th>
-                  <th className="py-3.5 px-4 whitespace-nowrap">Customer / Bill To</th>
-                  <th className="py-3.5 px-4 whitespace-nowrap">Lane</th>
-                  <th className="py-3.5 px-4 whitespace-nowrap">Status</th>
-                  <th className="py-3.5 px-4 whitespace-nowrap text-right">Total</th>
-                  <th className="py-3.5 px-4 whitespace-nowrap">Created</th>
-                  <th className="py-3.5 px-5 whitespace-nowrap text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-100 text-[13.5px]">
-                {filtered.map((inv) => {
-                  const rowKey = inv.id || inv.invoiceNumber;
-                  const isDraft = inv.status === 'draft';
-                  const isDownloading = downloadingId === rowKey;
-                  const isUpdatingStatus = updatingStatusId === inv.id;
+          <>
+            {/* Mobile card list (iPhone / Android) */}
+            <div className="md:hidden divide-y divide-neutral-200">
+              {filtered.map((inv) => {
+                const rowKey = inv.id || inv.invoiceNumber;
+                const isDraft = inv.status === 'draft';
+                const isDownloading = downloadingId === rowKey;
+                const isUpdatingStatus = updatingStatusId === inv.id;
 
-                  return (
-                    <tr
-                      key={rowKey}
-                      className="hover:bg-neutral-50/80 transition-colors"
-                    >
-                      <td className="py-4 px-5 font-mono text-[13px] font-semibold accent-text tabular-nums whitespace-nowrap">
-                        {inv.invoiceNumber}
-                      </td>
-                      <td className="py-4 px-4 font-mono text-[13px] text-neutral-800 tabular-nums whitespace-nowrap">
-                        {inv.load.loadNumber || '—'}
-                      </td>
-                      <td className="py-4 px-4 min-w-[180px] max-w-[260px]">
-                        <p className="font-semibold text-neutral-900 truncate">
-                          {inv.broker.companyName || 'Broker not specified'}
-                        </p>
-                        <p className="text-xs text-neutral-500 truncate">
-                          Carrier invoice to broker
-                        </p>
-                      </td>
-                      <td className="py-4 px-4 text-[13px] text-neutral-700 whitespace-nowrap">
-                        {formatLaneShort(inv.load.pickupLocation, inv.load.deliveryLocation)}
-                      </td>
-                      <td className="py-4 px-4 whitespace-nowrap">
+                return (
+                  <div key={rowKey} className="p-4">
+                    <div className="flex items-start justify-between gap-3 mb-1.5">
+                      <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                        <span className="font-mono text-[14px] font-semibold accent-text tabular-nums">
+                          {inv.invoiceNumber}
+                        </span>
+                        <span className="text-neutral-300" aria-hidden="true">·</span>
                         {isDraft ? (
-                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700">
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700">
                             <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                             Draft
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
                             <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                             Ready
                           </span>
                         )}
-                      </td>
-                      <td className="py-4 px-4 text-right font-mono text-[13px] font-semibold text-neutral-900 tabular-nums whitespace-nowrap">
-                        {formatMoney(inv.totalPayable, inv.currency)}{' '}
-                        <span className="text-[11px] font-normal text-neutral-400">
-                          {inv.currency}
-                        </span>
-                      </td>
-                      <td className="py-4 px-4 font-mono text-[12.5px] text-neutral-500 tabular-nums whitespace-nowrap">
-                        {formatReadableDate(inv.invoiceDate)}
-                      </td>
-                      <td className="py-4 px-5 whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1">
-                          <button
-                            type="button"
-                            onClick={() => setPreviewInvoice(inv)}
-                            title="View invoice"
-                            aria-label={`View invoice ${inv.invoiceNumber}`}
-                            className="p-2 rounded-lg text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 cursor-pointer"
-                          >
-                            <Eye className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isDownloading}
-                            onClick={() => void handleDownload(inv)}
-                            title="Download PDF"
-                            aria-label={`Download PDF for invoice ${inv.invoiceNumber}`}
-                            className="p-2 rounded-lg text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 cursor-pointer disabled:opacity-50"
-                          >
-                            {isDownloading ? (
-                              <Loader2 className="w-4 h-4 animate-spin" />
-                            ) : (
-                              <Download className="w-4 h-4" />
-                            )}
-                          </button>
-                          {inv.id && (
+                      </div>
+                      <div className="text-right shrink-0">
+                        <span className="font-mono text-[14px] font-semibold text-neutral-900 tabular-nums">
+                          {formatMoney(inv.totalPayable, inv.currency)}
+                        </span>{' '}
+                        <span className="text-[11px] text-neutral-400">{inv.currency}</span>
+                      </div>
+                    </div>
+
+                    <p className="text-[14px] font-semibold text-neutral-900 truncate">
+                      {inv.broker.companyName || 'Broker not specified'}
+                    </p>
+                    <p className="text-xs text-neutral-500 mt-0.5 truncate tabular-nums">
+                      Load {inv.load.loadNumber || '—'} ·{' '}
+                      {formatLaneShort(inv.load.pickupLocation, inv.load.deliveryLocation)} ·{' '}
+                      {formatReadableDate(inv.invoiceDate)}
+                    </p>
+
+                    <div className="grid grid-cols-4 gap-1.5 mt-3 pt-2.5 border-t border-neutral-100">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewInvoice(inv)}
+                        className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-lg text-neutral-600 active:bg-neutral-100 cursor-pointer"
+                      >
+                        <Eye className="w-4 h-4" />
+                        <span className="text-[10.5px] font-medium">View</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isDownloading}
+                        onClick={() => void handleDownload(inv)}
+                        className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-lg text-neutral-600 active:bg-neutral-100 cursor-pointer disabled:opacity-50"
+                      >
+                        {isDownloading ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Download className="w-4 h-4" />
+                        )}
+                        <span className="text-[10.5px] font-medium">PDF</span>
+                      </button>
+                      {inv.id ? (
+                        <button
+                          type="button"
+                          disabled={isUpdatingStatus}
+                          onClick={() => void handleToggleStatus(inv)}
+                          className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-lg text-neutral-600 active:bg-neutral-100 cursor-pointer disabled:opacity-50"
+                        >
+                          {isUpdatingStatus ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <FileCheck2 className="w-4 h-4" />
+                          )}
+                          <span className="text-[10.5px] font-medium">
+                            {isDraft ? 'Ready' : 'Draft'}
+                          </span>
+                        </button>
+                      ) : (
+                        <span />
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(inv)}
+                        className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-lg text-neutral-500 active:bg-red-50 active:text-red-700 cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                        <span className="text-[10.5px] font-medium">Delete</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop table (md+) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-neutral-200 text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">
+                    <th className="py-3.5 px-5 whitespace-nowrap">Invoice #</th>
+                    <th className="py-3.5 px-4 whitespace-nowrap">Load #</th>
+                    <th className="py-3.5 px-4 whitespace-nowrap">Customer / Bill To</th>
+                    <th className="py-3.5 px-4 whitespace-nowrap">Lane</th>
+                    <th className="py-3.5 px-4 whitespace-nowrap">Status</th>
+                    <th className="py-3.5 px-4 whitespace-nowrap text-right">Total</th>
+                    <th className="py-3.5 px-4 whitespace-nowrap">Created</th>
+                    <th className="py-3.5 px-5 whitespace-nowrap text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-neutral-100 text-[13.5px]">
+                  {filtered.map((inv) => {
+                    const rowKey = inv.id || inv.invoiceNumber;
+                    const isDraft = inv.status === 'draft';
+                    const isDownloading = downloadingId === rowKey;
+                    const isUpdatingStatus = updatingStatusId === inv.id;
+
+                    return (
+                      <tr
+                        key={rowKey}
+                        className="hover:bg-neutral-50/80 transition-colors"
+                      >
+                        <td className="py-4 px-5 font-mono text-[13px] font-semibold accent-text tabular-nums whitespace-nowrap">
+                          {inv.invoiceNumber}
+                        </td>
+                        <td className="py-4 px-4 font-mono text-[13px] text-neutral-800 tabular-nums whitespace-nowrap">
+                          {inv.load.loadNumber || '—'}
+                        </td>
+                        <td className="py-4 px-4 min-w-[180px] max-w-[260px]">
+                          <p className="font-semibold text-neutral-900 truncate">
+                            {inv.broker.companyName || 'Broker not specified'}
+                          </p>
+                          <p className="text-xs text-neutral-500 truncate">
+                            Carrier invoice to broker
+                          </p>
+                        </td>
+                        <td className="py-4 px-4 text-[13px] text-neutral-700 whitespace-nowrap">
+                          {formatLaneShort(inv.load.pickupLocation, inv.load.deliveryLocation)}
+                        </td>
+                        <td className="py-4 px-4 whitespace-nowrap">
+                          {isDraft ? (
+                            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700">
+                              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                              Draft
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                              Ready
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-4 px-4 text-right font-mono text-[13px] font-semibold text-neutral-900 tabular-nums whitespace-nowrap">
+                          {formatMoney(inv.totalPayable, inv.currency)}{' '}
+                          <span className="text-[11px] font-normal text-neutral-400">
+                            {inv.currency}
+                          </span>
+                        </td>
+                        <td className="py-4 px-4 font-mono text-[12.5px] text-neutral-500 tabular-nums whitespace-nowrap">
+                          {formatReadableDate(inv.invoiceDate)}
+                        </td>
+                        <td className="py-4 px-5 whitespace-nowrap">
+                          <div className="flex items-center justify-end gap-1">
                             <button
                               type="button"
-                              disabled={isUpdatingStatus}
-                              onClick={() => void handleToggleStatus(inv)}
-                              title={isDraft ? 'Mark Ready' : 'Move to Draft'}
-                              aria-label={isDraft ? `Mark invoice ${inv.invoiceNumber} ready` : `Move invoice ${inv.invoiceNumber} to draft`}
+                              onClick={() => setPreviewInvoice(inv)}
+                              title="View invoice"
+                              aria-label={`View invoice ${inv.invoiceNumber}`}
+                              className="p-2 rounded-lg text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 cursor-pointer"
+                            >
+                              <Eye className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isDownloading}
+                              onClick={() => void handleDownload(inv)}
+                              title="Download PDF"
+                              aria-label={`Download PDF for invoice ${inv.invoiceNumber}`}
                               className="p-2 rounded-lg text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 cursor-pointer disabled:opacity-50"
                             >
-                              {isUpdatingStatus ? (
+                              {isDownloading ? (
                                 <Loader2 className="w-4 h-4 animate-spin" />
                               ) : (
-                                <FileCheck2 className="w-4 h-4" />
+                                <Download className="w-4 h-4" />
                               )}
                             </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => setDeleteTarget(inv)}
-                            title="Delete invoice"
-                            aria-label={`Delete invoice ${inv.invoiceNumber}`}
-                            className="p-2 rounded-lg text-neutral-500 hover:text-red-700 hover:bg-red-50 cursor-pointer"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                            {inv.id && (
+                              <button
+                                type="button"
+                                disabled={isUpdatingStatus}
+                                onClick={() => void handleToggleStatus(inv)}
+                                title={isDraft ? 'Mark Ready' : 'Move to Draft'}
+                                aria-label={isDraft ? `Mark invoice ${inv.invoiceNumber} ready` : `Move invoice ${inv.invoiceNumber} to draft`}
+                                className="p-2 rounded-lg text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 cursor-pointer disabled:opacity-50"
+                              >
+                                {isUpdatingStatus ? (
+                                  <Loader2 className="w-4 h-4 animate-spin" />
+                                ) : (
+                                  <FileCheck2 className="w-4 h-4" />
+                                )}
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget(inv)}
+                              title="Delete invoice"
+                              aria-label={`Delete invoice ${inv.invoiceNumber}`}
+                              className="p-2 rounded-lg text-neutral-500 hover:text-red-700 hover:bg-red-50 cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
 

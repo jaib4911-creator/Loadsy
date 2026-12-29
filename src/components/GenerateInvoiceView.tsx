@@ -13,6 +13,8 @@ import {
   AlertTriangle,
   Building2,
   ExternalLink,
+  Camera,
+  Share2,
 } from 'lucide-react';
 import {
   CANADIAN_TAX_PRESETS,
@@ -33,11 +35,13 @@ import {
   type LineItem,
 } from '../types';
 import {
+  canSharePdfFiles,
   computeFileSha256,
   downloadPdfBytes,
   fileToBase64,
   formatFileSize,
   sanitizeFilename,
+  sharePdfBytes,
 } from '../lib/fileUtils';
 import {
   buildBrokerContextForAI,
@@ -212,6 +216,8 @@ export function GenerateInvoiceView({
   const [reconnectingSession, setReconnectingSession] = React.useState(false);
 
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+  const cameraInputRef = React.useRef<HTMLInputElement | null>(null);
+  const nativeShareAvailable = React.useMemo(() => canSharePdfFiles(), []);
   const companyRef = React.useRef(company);
   companyRef.current = company;
   const existingInvoicesRef = React.useRef(existingInvoices);
@@ -895,28 +901,28 @@ export function GenerateInvoiceView({
   // ---- STAGE 1: UPLOAD ----
   if (stage === 'upload' || stage === 'extracting') {
     return (
-      <div className="max-w-[900px] mx-auto px-6 sm:px-10 py-10 sm:py-14">
-        <div className="mb-8">
-          <h1 className="text-[30px] sm:text-[34px] font-semibold text-neutral-900 tracking-tight leading-tight mb-2.5">
+      <div className="max-w-[900px] mx-auto px-4 sm:px-10 py-6 sm:py-14">
+        <div className="mb-6 sm:mb-8">
+          <h1 className="text-[24px] sm:text-[34px] font-semibold text-neutral-900 tracking-tight leading-tight mb-2">
             Upload Rate Confirmation
           </h1>
-          <p className="text-[15px] text-neutral-600 leading-relaxed max-w-xl">
+          <p className="text-[14px] sm:text-[15px] text-neutral-600 leading-relaxed max-w-xl">
             Drop your Rate Con PDF or scan below. Broker, carrier, load, and rate details are extracted, checked for duplicates, and prepared for review before downloading your PDF invoice.
           </p>
         </div>
 
         {companyIncomplete && (
-          <div className="mb-6 flex items-center justify-between gap-4 rounded-xl border border-neutral-200 bg-white px-4 py-3 text-sm">
-            <div className="flex items-center gap-2.5 text-neutral-700 min-w-0">
-              <Building2 className="w-4 h-4 accent-text shrink-0" />
-              <span className="truncate">
+          <div className="mb-5 sm:mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 rounded-xl border border-neutral-200 bg-white px-4 py-3 text-sm">
+            <div className="flex items-start sm:items-center gap-2.5 text-neutral-700 min-w-0">
+              <Building2 className="w-4 h-4 accent-text shrink-0 mt-0.5 sm:mt-0" />
+              <span className="sm:truncate">
                 Add your company logo, address, MC/DOT/NSC, and GST/HST number so every invoice populates automatically.
               </span>
             </div>
             <button
               type="button"
               onClick={onGoToCompany}
-              className="text-xs font-semibold accent-text hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+              className="text-xs font-semibold accent-text hover:underline whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-auto py-1 sm:py-0"
             >
               Set up company info
             </button>
@@ -927,6 +933,14 @@ export function GenerateInvoiceView({
           ref={fileInputRef}
           type="file"
           accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+          onChange={handleFileChange}
+          className="hidden"
+        />
+        <input
+          ref={cameraInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
           onChange={handleFileChange}
           className="hidden"
         />
@@ -946,29 +960,39 @@ export function GenerateInvoiceView({
               setDragActive(false);
             }}
             onDrop={handleDrop}
-            className={`bg-white rounded-2xl border-2 border-dashed px-6 py-16 sm:py-20 text-center transition-colors ${
+            className={`bg-white rounded-2xl border-2 border-dashed px-4 py-10 sm:px-6 sm:py-20 text-center transition-colors ${
               dragActive
                 ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
                 : 'border-neutral-200 hover:border-neutral-300'
             }`}
           >
             <div className="flex flex-col items-center">
-              <div className="w-12 h-12 rounded-xl accent-soft-surface border flex items-center justify-center mb-5">
+              <div className="w-12 h-12 rounded-xl accent-soft-surface border flex items-center justify-center mb-4 sm:mb-5">
                 <FileUp className="w-5 h-5" />
               </div>
-              <h2 className="text-[17px] font-semibold text-neutral-900 mb-1.5">
-                Drag and drop your Rate Con here
+              <h2 className="text-[16px] sm:text-[17px] font-semibold text-neutral-900 mb-1.5">
+                <span className="hidden sm:inline">Drag and drop your Rate Con here</span>
+                <span className="sm:hidden">Upload or scan your Rate Con</span>
               </h2>
-              <p className="text-sm text-neutral-500 mb-6">
+              <p className="text-xs sm:text-sm text-neutral-500 mb-6 max-w-md">
                 Supports multi-page PDFs, scanned PDFs, JPG, PNG, and WEBP · Up to 20 MB
               </p>
-              <div className="flex flex-wrap items-center justify-center gap-3">
+              <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center gap-2.5 sm:gap-3 w-full sm:w-auto max-w-xs sm:max-w-none">
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="accent-btn px-5 py-2.5 rounded-lg text-sm font-medium cursor-pointer whitespace-nowrap"
+                  className="accent-btn min-h-[44px] sm:min-h-0 px-5 py-2.5 rounded-lg text-sm font-medium cursor-pointer whitespace-nowrap inline-flex items-center justify-center gap-2"
                 >
+                  <FileUp className="w-4 h-4 sm:hidden" />
                   Browse files
+                </button>
+                <button
+                  type="button"
+                  onClick={() => cameraInputRef.current?.click()}
+                  className="sm:hidden min-h-[44px] px-5 py-2.5 rounded-lg border border-neutral-200 bg-white active:bg-neutral-50 text-sm font-medium text-neutral-800 cursor-pointer whitespace-nowrap inline-flex items-center justify-center gap-2"
+                >
+                  <Camera className="w-4 h-4 accent-text" />
+                  Take photo
                 </button>
                 <button
                   type="button"
@@ -1047,7 +1071,7 @@ export function GenerateInvoiceView({
                     });
                     setStage('review');
                   }}
-                  className="px-4 py-2.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-sm font-medium text-neutral-700 cursor-pointer whitespace-nowrap"
+                  className="min-h-[44px] sm:min-h-0 px-4 py-2.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-sm font-medium text-neutral-700 cursor-pointer whitespace-nowrap"
                 >
                   Enter manually
                 </button>
@@ -1231,12 +1255,12 @@ export function GenerateInvoiceView({
   // ---- STAGE 3: SAVED SUCCESS ----
   if (stage === 'saved' && savedInvoice) {
     return (
-      <div className="max-w-[760px] mx-auto px-6 sm:px-10 py-14">
-        <div className="bg-white border border-neutral-200 rounded-xl p-8 sm:p-10">
-          <div className="w-11 h-11 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 mb-5">
+      <div className="max-w-[760px] mx-auto px-4 sm:px-10 py-6 sm:py-14">
+        <div className="bg-white border border-neutral-200 rounded-xl p-5 sm:p-10">
+          <div className="w-11 h-11 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 mb-4 sm:mb-5">
             <CheckCircle2 className="w-5 h-5" />
           </div>
-          <h1 className="text-2xl font-semibold text-neutral-900 tracking-tight mb-1.5">
+          <h1 className="text-xl sm:text-2xl font-semibold text-neutral-900 tracking-tight mb-1.5">
             Invoice {savedInvoice.invoiceNumber}{' '}
             {savedInvoice.status === 'draft' ? 'saved as draft' : 'generated'}
           </h1>
@@ -1248,7 +1272,7 @@ export function GenerateInvoiceView({
             format.
           </p>
 
-          <dl className="grid grid-cols-2 sm:grid-cols-4 gap-5 py-5 border-y border-neutral-200 text-sm mb-7">
+          <dl className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-5 py-5 border-y border-neutral-200 text-sm mb-6 sm:mb-7">
             <div>
               <dt className="text-xs text-neutral-500 mb-0.5">Bill To</dt>
               <dd className="font-medium text-neutral-900 truncate">
@@ -1275,7 +1299,7 @@ export function GenerateInvoiceView({
             </div>
           </dl>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={() => {
@@ -1283,15 +1307,31 @@ export function GenerateInvoiceView({
                   downloadPdfBytes(savedPdfBytes, `Invoice_${sanitizeFilename(savedInvoice.invoiceNumber)}.pdf`);
                 }
               }}
-              className="accent-btn inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium cursor-pointer whitespace-nowrap"
+              className="accent-btn min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium cursor-pointer whitespace-nowrap"
             >
               <Download className="w-4 h-4" />
               Download PDF
             </button>
+            {nativeShareAvailable && savedPdfBytes && (
+              <button
+                type="button"
+                onClick={() => {
+                  void sharePdfBytes(
+                    savedPdfBytes,
+                    `Invoice_${sanitizeFilename(savedInvoice.invoiceNumber)}.pdf`,
+                    `Invoice ${savedInvoice.invoiceNumber}`
+                  );
+                }}
+                className="min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-sm font-medium text-neutral-700 cursor-pointer whitespace-nowrap"
+              >
+                <Share2 className="w-4 h-4" />
+                Share / Save to Files
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setPreviewOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-sm font-medium text-neutral-700 cursor-pointer whitespace-nowrap"
+              className="min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-sm font-medium text-neutral-700 cursor-pointer whitespace-nowrap"
             >
               <Eye className="w-4 h-4" />
               View / Switch format
@@ -1299,14 +1339,14 @@ export function GenerateInvoiceView({
             <button
               type="button"
               onClick={resetToUpload}
-              className="px-4 py-2.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-sm font-medium text-neutral-700 cursor-pointer whitespace-nowrap"
+              className="min-h-[44px] sm:min-h-0 px-4 py-2.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-sm font-medium text-neutral-700 cursor-pointer whitespace-nowrap"
             >
               Upload another Rate Con
             </button>
             <button
               type="button"
               onClick={onGoToHistory}
-              className="text-sm font-medium accent-text hover:underline ml-auto cursor-pointer whitespace-nowrap"
+              className="min-h-[40px] sm:min-h-0 text-sm font-medium accent-text hover:underline sm:ml-auto cursor-pointer whitespace-nowrap text-center"
             >
               Open Invoice History
             </button>
@@ -1334,21 +1374,21 @@ export function GenerateInvoiceView({
     Math.abs(draft.subtotal - extractionMeta.totalAgreedAmount) > 0.05;
 
   return (
-    <div className="max-w-[1220px] mx-auto px-6 sm:px-8 py-8">
+    <div className="max-w-[1220px] mx-auto px-4 sm:px-8 py-5 sm:py-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
           <button
             type="button"
             onClick={resetToUpload}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500 hover:text-neutral-900 mb-2 cursor-pointer"
+            className="inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 text-xs font-medium text-neutral-500 hover:text-neutral-900 mb-1.5 sm:mb-2 cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             Upload different document
           </button>
-          <h1 className="text-2xl font-semibold text-neutral-900 tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-semibold text-neutral-900 tracking-tight">
             Review extracted invoice
           </h1>
-          <p className="text-xs text-neutral-500 mt-1">
+          <p className="text-xs text-neutral-500 mt-1 break-all sm:break-normal">
             Source: {draft.sourceFileName}
             {extractionMeta?.method === 'gemini-ocr-fallback'
               ? ' · Processed with high-accuracy OCR pass'
@@ -1356,11 +1396,11 @@ export function GenerateInvoiceView({
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:gap-2.5 shrink-0 sm:flex-wrap">
           <button
             type="button"
             onClick={() => setPreviewOpen(true)}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-sm font-medium text-neutral-700 cursor-pointer whitespace-nowrap"
+            className="min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-sm font-medium text-neutral-700 cursor-pointer whitespace-nowrap"
           >
             <Eye className="w-4 h-4" />
             Preview PDF
@@ -1369,7 +1409,7 @@ export function GenerateInvoiceView({
             type="button"
             disabled={saving}
             onClick={() => void handleSave('draft', false)}
-            className="px-3.5 py-2 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-sm font-medium text-neutral-700 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+            className="min-h-[44px] sm:min-h-0 px-3.5 py-2 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-sm font-medium text-neutral-700 cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
             Save draft
           </button>
@@ -1377,7 +1417,7 @@ export function GenerateInvoiceView({
             type="button"
             onClick={() => void handleSave('ready', true)}
             disabled={saving}
-            className="accent-btn inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium cursor-pointer disabled:opacity-60 whitespace-nowrap"
+            className="col-span-2 sm:col-span-1 accent-btn min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-medium cursor-pointer disabled:opacity-60 whitespace-nowrap"
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
             {saving ? 'Generating...' : 'Save & Download PDF'}
@@ -1488,10 +1528,10 @@ export function GenerateInvoiceView({
         )}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-5 sm:gap-6 items-start">
         {/* Left: Editable Form */}
-        <div className="space-y-6">
-          <section className="bg-white border border-neutral-200 rounded-xl p-6">
+        <div className="space-y-5 sm:space-y-6">
+          <section className="bg-white border border-neutral-200 rounded-xl p-4 sm:p-6">
             <h2 className="text-[15px] font-semibold text-neutral-900 mb-4">Invoice details</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <Field label="Invoice number">
@@ -1558,8 +1598,8 @@ export function GenerateInvoiceView({
             </div>
           </section>
 
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-            <section className="bg-white border border-neutral-200 rounded-xl p-6">
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 sm:gap-6">
+            <section className="bg-white border border-neutral-200 rounded-xl p-4 sm:p-6">
               <h2 className="text-[15px] font-semibold text-neutral-900 mb-4">
                 Broker information (Bill To)
               </h2>
@@ -1625,7 +1665,7 @@ export function GenerateInvoiceView({
               </div>
             </section>
 
-            <section className="bg-white border border-neutral-200 rounded-xl p-6">
+            <section className="bg-white border border-neutral-200 rounded-xl p-4 sm:p-6">
               <h2 className="text-[15px] font-semibold text-neutral-900 mb-4">
                 Carrier information
               </h2>
@@ -1676,7 +1716,7 @@ export function GenerateInvoiceView({
             </section>
           </div>
 
-          <section className="bg-white border border-neutral-200 rounded-xl p-6">
+          <section className="bg-white border border-neutral-200 rounded-xl p-4 sm:p-6">
             <h2 className="text-[15px] font-semibold text-neutral-900 mb-4">Load information</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-4">
               <Field label="Load number">
@@ -1803,7 +1843,7 @@ export function GenerateInvoiceView({
             </div>
           </section>
 
-          <section className="bg-white border border-neutral-200 rounded-xl p-6 space-y-5">
+          <section className="bg-white border border-neutral-200 rounded-xl p-4 sm:p-6 space-y-5">
             <h2 className="text-[15px] font-semibold text-neutral-900">
               Financial breakdown ({draft.currency})
             </h2>
@@ -1860,7 +1900,7 @@ export function GenerateInvoiceView({
         </div>
 
         {/* Right: Sticky Summary, Template Switcher & Taxes */}
-        <aside className="bg-white border border-neutral-200 rounded-xl p-6 lg:sticky lg:top-8 space-y-5">
+        <aside className="bg-white border border-neutral-200 rounded-xl p-4 sm:p-6 lg:sticky lg:top-8 space-y-5">
           <div>
             <h2 className="text-[15px] font-semibold text-neutral-900">Invoice summary</h2>
             <p className="text-xs text-neutral-500 mt-0.5">
@@ -2015,7 +2055,7 @@ export function GenerateInvoiceView({
               type="button"
               onClick={() => void handleSave('ready', true)}
               disabled={saving}
-              className="w-full accent-btn inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium cursor-pointer disabled:opacity-60"
+              className="w-full min-h-[44px] sm:min-h-0 accent-btn inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium cursor-pointer disabled:opacity-60"
             >
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
               {saving ? 'Generating PDF...' : 'Save & Download PDF'}
@@ -2024,14 +2064,14 @@ export function GenerateInvoiceView({
               type="button"
               disabled={saving}
               onClick={() => void handleSave('draft', false)}
-              className="w-full px-4 py-2 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-sm font-medium text-neutral-700 cursor-pointer disabled:opacity-50"
+              className="w-full min-h-[44px] sm:min-h-0 px-4 py-2 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-sm font-medium text-neutral-700 cursor-pointer disabled:opacity-50"
             >
               Save as draft
             </button>
             <button
               type="button"
               onClick={() => setPreviewOpen(true)}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-sm font-medium text-neutral-700 cursor-pointer"
+              className="w-full min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-sm font-medium text-neutral-700 cursor-pointer"
             >
               <Eye className="w-4 h-4" />
               Preview PDF
@@ -2122,9 +2162,9 @@ function LineItemEditor({
       {items.length === 0 ? (
         <p className="text-xs text-neutral-400">None added</p>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-3 sm:space-y-2">
           {items.map((item, idx) => (
-            <div key={idx} className="grid grid-cols-[minmax(0,1fr)_120px_36px] gap-2 items-center">
+            <div key={idx} className="flex flex-col sm:grid sm:grid-cols-[minmax(0,1fr)_120px_36px] gap-2 sm:items-center">
               <input
                 type="text"
                 value={item.description}
@@ -2132,24 +2172,26 @@ function LineItemEditor({
                 onChange={(e) => updateItem(idx, { description: e.target.value })}
                 className={inputCls}
               />
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                value={item.amount}
-                onChange={(e) =>
-                  updateItem(idx, { amount: Math.max(0, Number(e.target.value) || 0) })
-                }
-                className={inputCls + ' font-mono tabular-nums text-right'}
-              />
-              <button
-                type="button"
-                aria-label="Remove line item"
-                onClick={() => removeItem(idx)}
-                className="w-9 h-9 flex items-center justify-center rounded-lg border border-neutral-200 text-neutral-500 hover:text-red-700 hover:border-red-200 hover:bg-red-50 cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
+              <div className="flex items-center gap-2 sm:contents">
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={item.amount}
+                  onChange={(e) =>
+                    updateItem(idx, { amount: Math.max(0, Number(e.target.value) || 0) })
+                  }
+                  className={inputCls + ' font-mono tabular-nums text-right'}
+                />
+                <button
+                  type="button"
+                  aria-label="Remove line item"
+                  onClick={() => removeItem(idx)}
+                  className="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-9 sm:h-9 shrink-0 flex items-center justify-center rounded-lg border border-neutral-200 text-neutral-500 hover:text-red-700 hover:border-red-200 hover:bg-red-50 cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                </button>
+              </div>
             </div>
           ))}
         </div>
