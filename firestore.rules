@@ -313,5 +313,20 @@ service cloud.firestore {
       allow delete: if isValidId(userId) && isValidId(brokerId) && isOwner(userId)
         && existing().ownerId == request.auth.uid;
     }
+
+    // ---- Server-Managed Subscription State (Strictly Read-Only for Client) ----
+    match /users/{userId}/billing/subscription {
+      allow get: if isValidId(userId) && isOwner(userId)
+        && (resource == null || existing().ownerId == request.auth.uid);
+      allow list, create, update, delete: if false;
+    }
+
+    // ---- Server-Confirmed Payment History (Strictly Read-Only for Client) ----
+    match /users/{userId}/payments/{paymentId} {
+      allow get: if isValidId(userId) && isValidId(paymentId) && isOwner(userId)
+        && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create, update, delete: if false;
+    }
   }
 }

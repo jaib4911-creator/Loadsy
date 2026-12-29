@@ -13,3 +13,13 @@ services:
         value: 22.14.0
       - key: GEMINI_API_KEY
         sync: false
+      - key: AIRWALLEX_ENV
+        value: production
+      - key: AIRWALLEX_CLIENT_ID
+        sync: false
+      - key: AIRWALLEX_API_KEY
+        sync: false
+      - key: AIRWALLEX_WEBHOOK_SECRET
+        sync: false
+      - key: BILLING_DATA_PATH
+        sync: false

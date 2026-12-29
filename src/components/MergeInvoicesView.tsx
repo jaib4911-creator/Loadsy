@@ -14,18 +14,29 @@ import {
   FileText,
   Camera,
   Share2,
+  Lock,
+  ArrowUpRight,
 } from 'lucide-react';
-import { formatMoney, type AccentTheme, type InvoiceRecord } from '../types';
+import {
+  formatMoney,
+  type AccentTheme,
+  type BillingStatusSnapshot,
+  type InvoiceRecord,
+} from '../types';
+import { PLANS_BY_ID } from '../lib/pricing';
 import { mergePacketToPdfBytes, type PacketMergeItem } from '../lib/pdf';
 import { canSharePdfFiles, downloadPdfBytes, formatFileSize, sharePdfBytes } from '../lib/fileUtils';
 import { PdfCanvasViewer } from './PdfCanvasViewer';
+import { UpgradePromptModal } from './UsageLimitBanner';
 
 interface MergeInvoicesViewProps {
   invoices: InvoiceRecord[];
   loading: boolean;
   logoDataUrl: string;
   accentTheme: AccentTheme;
+  billing: BillingStatusSnapshot | null;
   onGoToGenerate: () => void;
+  onGoToBilling: () => void;
 }
 
 type PacketDocTag = 'Invoice' | 'Rate Con' | 'POD' | 'Other';
@@ -47,7 +58,9 @@ export function MergeInvoicesView({
   loading,
   logoDataUrl,
   accentTheme,
+  billing,
   onGoToGenerate,
+  onGoToBilling,
 }: MergeInvoicesViewProps) {
   const [searchQuery, setSearchQuery] = React.useState('');
   const [queue, setQueue] = React.useState<QueueEntry[]>([]);
@@ -56,6 +69,8 @@ export function MergeInvoicesView({
   const [dragActive, setDragActive] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [pendingUploadTag, setPendingUploadTag] = React.useState<PacketDocTag>('Rate Con');
+  const [upgradeOpen, setUpgradeOpen] = React.useState(false);
+  const canMergePackets = PLANS_BY_ID[billing?.planId || 'free'].capabilities.combinedPdfPackage;
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const cameraInputRef = React.useRef<HTMLInputElement | null>(null);
   const nativeShareAvailable = React.useMemo(() => canSharePdfFiles(), []);
@@ -198,6 +213,10 @@ export function MergeInvoicesView({
   };
 
   const buildMerged = async (shouldDownload: boolean) => {
+    if (!canMergePackets) {
+      setUpgradeOpen(true);
+      return;
+    }
     if (queue.length < 2) {
       setError('Add at least two documents (for example: Invoice, Rate Con, and POD) to merge.');
       return;
@@ -257,6 +276,39 @@ export function MergeInvoicesView({
           Combine saved invoices with uploaded Rate Confirmations, PODs, BOLs, or external invoice PDFs into one clean packet while keeping original formatting intact.
         </p>
       </div>
+
+      {!canMergePackets && (
+        <div className="mb-6 rounded-xl border border-neutral-200 bg-white px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3 min-w-0">
+            <Lock className="w-4.5 h-4.5 accent-text shrink-0 mt-0.5" />
+            <div className="text-sm min-w-0">
+              <p className="font-semibold text-neutral-900">
+                Combined Invoice + Rate Confirmation + POD PDFs require Pro, Fleet, or Infinite
+              </p>
+              <p className="text-xs text-neutral-500 mt-0.5 leading-relaxed">
+                Upgrade to the Pro Plan (CA$19.99/month or CA$199/year) to merge multi-document freight billing packets. Individual invoice PDF downloads remain available in Invoice History.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onGoToBilling}
+            className="min-h-[42px] sm:min-h-0 accent-btn inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+          >
+            Upgrade to Pro
+            <ArrowUpRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      <UpgradePromptModal
+        open={upgradeOpen}
+        title="Combined PDF packets are a Pro feature"
+        description="Merging Invoices, Rate Confirmations, and PODs into one combined billing PDF is included in Pro (CA$19.99/mo), Fleet (CA$39.99/mo), and Loadsy Infinite (CA$999 one-time)."
+        recommendedPlan="Pro Plan — CA$19.99/month or CA$199/year"
+        onClose={() => setUpgradeOpen(false)}
+        onOpenPricing={onGoToBilling}
+      />
 
       {error && (
         <div className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 flex items-center gap-2.5 text-sm text-red-800">

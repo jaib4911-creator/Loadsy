@@ -1,23 +1,36 @@
 import React from 'react';
-import { Upload, Trash2, CheckCircle2, AlertCircle, Loader2, Check } from 'lucide-react';
+import {
+  Upload,
+  Trash2,
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
+  Check,
+  ArrowUpRight,
+  Crown,
+} from 'lucide-react';
 import {
   CANADIAN_TAX_PRESETS,
   INVOICE_TEMPLATES,
   PAYMENT_TERMS_OPTIONS,
   INVOICE_PREFIX_PATTERN,
+  type BillingStatusSnapshot,
   type BrokerMemory,
   type CompanyProfile,
   type CurrencyCode,
   type InvoiceTemplate,
 } from '../types';
 import { compressLogoToDataUrl } from '../lib/fileUtils';
+import { formatPeriodResetDate } from '../lib/pricing';
 import { BrandMark } from './AuthGate';
 
 interface CompanyInfoViewProps {
   company: CompanyProfile;
   brokerMemories: BrokerMemory[];
+  billing: BillingStatusSnapshot | null;
   onSave: (updated: CompanyProfile) => Promise<void>;
   onDeleteBrokerMemory: (brokerId: string) => Promise<void>;
+  onGoToBilling: () => void;
 }
 
 const inputCls =
@@ -26,8 +39,10 @@ const inputCls =
 export function CompanyInfoView({
   company,
   brokerMemories,
+  billing,
   onSave,
   onDeleteBrokerMemory,
+  onGoToBilling,
 }: CompanyInfoViewProps) {
   const [form, setForm] = React.useState<CompanyProfile>(company);
   const [sequenceInput, setSequenceInput] = React.useState(String(company.nextInvoiceSequence || 1001));
@@ -478,6 +493,47 @@ export function CompanyInfoView({
           </button>
         </div>
       </form>
+
+      {/* Subscription & Monthly Allowance Overview */}
+      <section className="mt-6 sm:mt-8 bg-white border border-neutral-200 rounded-xl p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1 min-w-0">
+          <div className="flex items-center gap-2">
+            {billing?.isLifetime && <Crown className="w-4 h-4 text-amber-600 shrink-0" />}
+            <h2 className="text-[15px] font-semibold text-neutral-900">
+              Subscription &amp; monthly usage
+            </h2>
+          </div>
+          <p className="text-xs text-neutral-500">
+            Current plan:{' '}
+            <span className="font-semibold text-neutral-800">
+              {billing?.planName || 'Free Plan'}
+            </span>
+            {billing && (
+              <>
+                {' '}·{' '}
+                <span className="font-mono tabular-nums text-neutral-700">
+                  {billing.usage.invoicesLimit === null
+                    ? `${billing.usage.invoicesUsed} invoices (Unlimited)`
+                    : `${billing.usage.invoicesUsed}/${billing.usage.invoicesLimit} invoices`}
+                </span>
+                {' '}·{' '}
+                <span className="font-mono tabular-nums text-neutral-700">
+                  {billing.usage.aiExtractionsUsed}/{billing.usage.aiExtractionsLimit} AI extractions
+                </span>
+                {' '}· Resets {formatPeriodResetDate(billing.usage.resetsAt)}
+              </>
+            )}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onGoToBilling}
+          className="min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-semibold text-neutral-800 cursor-pointer whitespace-nowrap shrink-0"
+        >
+          Manage plan &amp; billing
+          <ArrowUpRight className="w-3.5 h-3.5" />
+        </button>
+      </section>
 
       {/* Self-Learned Broker Memory */}
       <section className="mt-6 sm:mt-8 bg-white border border-neutral-200 rounded-xl p-4 sm:p-6 space-y-4">

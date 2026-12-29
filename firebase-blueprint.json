@@ -183,6 +183,69 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "BillingSubscription": {
+      "title": "BillingSubscription",
+      "description": "Server-managed subscription plan, lifetime entitlement, and monthly usage allowance record. Read-only for the authenticated owner; writes are forbidden from clients.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "planId": {
+          "type": "string",
+          "enum": ["free", "solo", "pro", "fleet", "infinite"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["free", "active", "canceling", "expired"]
+        },
+        "billingCycle": {
+          "type": "string",
+          "enum": ["monthly", "annual", "lifetime"]
+        },
+        "isLifetime": { "type": "boolean" },
+        "cancelAtPeriodEnd": { "type": "boolean" },
+        "currentPeriodStart": { "type": "string", "format": "date-time" },
+        "currentPeriodEnd": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "planId", "status", "isLifetime", "updatedAt"]
+    },
+    "PaymentRecord": {
+      "title": "PaymentRecord",
+      "description": "Server-confirmed CAD payment receipt from Airwallex. Strictly read-only for the owner; clients cannot create, alter, or delete payment history.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "provider": { "type": "string", "enum": ["airwallex"] },
+        "providerReference": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "planId": { "type": "string", "enum": ["solo", "pro", "fleet", "infinite"] },
+        "billingCycle": { "type": "string", "enum": ["monthly", "annual", "lifetime"] },
+        "amountCad": { "type": "number" },
+        "currency": { "type": "string", "enum": ["CAD"] },
+        "status": { "type": "string", "enum": ["paid", "refunded"] },
+        "paidAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "provider",
+        "providerReference",
+        "planId",
+        "billingCycle",
+        "amountCad",
+        "currency",
+        "status",
+        "paidAt"
+      ]
     }
   },
   "firestore": {
@@ -197,6 +260,14 @@
     "/users/{userId}/brokers/{brokerId}": {
       "schema": "BrokerMemory",
       "description": "Private self-learned broker profiles and extraction hints owned strictly by userId."
+    },
+    "/users/{userId}/billing/subscription": {
+      "schema": "BillingSubscription",
+      "description": "Server-managed subscription and lifetime entitlement state, strictly read-only for the owner."
+    },
+    "/users/{userId}/payments/{paymentId}": {
+      "schema": "PaymentRecord",
+      "description": "Server-confirmed Airwallex CAD payment history, strictly read-only for the owner."
     }
   }
 }

@@ -6,7 +6,7 @@ export type InvoiceTemplate = 'classic' | 'modern' | 'ledger' | 'executive';
 
 export type InvoiceStatus = 'ready' | 'draft';
 
-export type AppSection = 'generate' | 'history' | 'merge' | 'company';
+export type AppSection = 'generate' | 'history' | 'merge' | 'company' | 'billing';
 
 export interface LineItem {
   description: string;
@@ -130,6 +130,7 @@ export interface ExtractionApiError {
     | 'UNSUPPORTED_FORMAT'
     | 'FILE_TOO_LARGE'
     | 'QUOTA_EXCEEDED'
+    | 'PLAN_LIMIT_REACHED'
     | 'AUTH_FAILURE'
     | 'OCR_FAILURE'
     | 'MISSING_INFO'
@@ -138,6 +139,61 @@ export interface ExtractionApiError {
   message: string;
   detail?: string;
   retryable: boolean;
+}
+
+export interface BillingUsageSnapshot {
+  periodKey: string;
+  resetsAt: string;
+  invoicesUsed: number;
+  invoicesLimit: number | null;
+  invoicesWarningLevel: 'ok' | 'warning' | 'reached';
+  aiExtractionsUsed: number;
+  aiExtractionsLimit: number;
+  aiWarningLevel: 'ok' | 'warning' | 'reached';
+}
+
+export interface PaymentHistoryEntry {
+  id: string;
+  provider: 'airwallex';
+  providerReference: string;
+  planId: 'solo' | 'pro' | 'fleet' | 'infinite';
+  planName: string;
+  billingCycle: 'monthly' | 'annual' | 'lifetime';
+  amountCad: number;
+  currency: 'CAD';
+  status: 'paid' | 'refunded';
+  paidAt: string;
+}
+
+export interface PendingCheckoutSummary {
+  checkoutId: string;
+  paymentLinkId: string;
+  planId: 'solo' | 'pro' | 'fleet' | 'infinite';
+  billingCycle: 'monthly' | 'annual' | 'lifetime';
+  amountCad: number;
+  createdAt: string;
+  checkoutUrl: string;
+}
+
+export interface BillingStatusSnapshot {
+  planId: 'free' | 'solo' | 'pro' | 'fleet' | 'infinite';
+  planName: string;
+  status: 'free' | 'active' | 'canceling' | 'expired';
+  billingCycle: 'monthly' | 'annual' | 'lifetime' | null;
+  isLifetime: boolean;
+  cancelAtPeriodEnd: boolean;
+  scheduledDowngradePlan: 'free' | null;
+  currentPeriodStart: string | null;
+  currentPeriodEnd: string | null;
+  usage: BillingUsageSnapshot;
+  paymentHistory: PaymentHistoryEntry[];
+  pendingCheckout: PendingCheckoutSummary | null;
+  processor: {
+    provider: 'airwallex';
+    configured: boolean;
+    environment: 'sandbox' | 'production';
+    currency: 'CAD';
+  };
 }
 
 export interface BrokerMemory {

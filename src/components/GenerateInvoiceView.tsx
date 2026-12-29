@@ -24,6 +24,7 @@ import {
   computeDueDate,
   formatMoney,
   type AccentTheme,
+  type BillingStatusSnapshot,
   type BrokerMemory,
   type CompanyProfile,
   type CurrencyCode,
@@ -49,9 +50,11 @@ import {
   normalizeBrokerName,
 } from '../lib/brokerMemory';
 import { buildDefaultInvoiceNumber } from '../lib/invoiceNumbering';
+import { getAuthHeaders, type BillingApiError } from '../lib/billing';
 import { generateInvoicePdfBytes } from '../lib/pdf';
 import { InvoicePreviewModal } from './InvoicePreviewModal';
 import { ExtractionScanner } from './ExtractionScanner';
+import { UsageLimitBanner, UpgradePromptModal } from './UsageLimitBanner';
 
 const MAX_SIZE_BYTES = 20 * 1024 * 1024;
 const ACCEPTED_EXTS = ['.pdf', '.jpg', '.jpeg', '.png', '.webp'];
@@ -63,6 +66,8 @@ interface GenerateInvoiceViewProps {
   existingInvoices: InvoiceRecord[];
   brokerMemories: BrokerMemory[];
   accentTheme: AccentTheme;
+  billing: BillingStatusSnapshot | null;
+  onBillingUpdated: (next: BillingStatusSnapshot) => void;
   onSaveInvoice: (
     invoice: InvoiceRecord,
     shouldIncrementSequence: boolean,
@@ -71,6 +76,7 @@ interface GenerateInvoiceViewProps {
   onGoToCompany: () => void;
   onGoToHistory: () => void;
   onGoToMerge: () => void;
+  onGoToBilling: () => void;
 }
 
 type Stage = 'upload' | 'extracting' | 'review' | 'saved';
@@ -182,16 +188,24 @@ export function GenerateInvoiceView({
   existingInvoices,
   brokerMemories,
   accentTheme,
+  billing,
+  onBillingUpdated,
   onSaveInvoice,
   onGoToCompany,
   onGoToHistory,
   onGoToMerge,
+  onGoToBilling,
 }: GenerateInvoiceViewProps) {
   const [stage, setStage] = React.useState<Stage>('upload');
   const [dragActive, setDragActive] = React.useState(false);
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
   const [fileSha256, setFileSha256] = React.useState('');
   const [uploadError, setUploadError] = React.useState<ExtractionApiError | null>(null);
+  const [upgradePrompt, setUpgradePrompt] = React.useState<{
+    title: string;
+    description: string;
+    recommendedPlan?: string;
+  } | null>(null);
   const [extractionMeta, setExtractionMeta] = React.useState<{
     method: string;
     missingFields: string[];
@@ -458,6 +472,19 @@ export function GenerateInvoiceView({
       return;
     }
 
+    if (billing && billing.usage.aiExtractionsUsed >= billing.usage.aiExtractionsLimit) {
+      setUpgradePrompt({
+        title: `Monthly AI extraction limit reached (${billing.usage.aiExtractionsUsed}/${billing.usage.aiExtractionsLimit})`,
+        description: `You have used all ${billing.usage.aiExtractionsLimit} AI document extractions included in your ${billing.planName} this month. Upgrade for more monthly AI scans, or click Enter manually if you still have invoice allowance left.`,
+        recommendedPlan:
+          billing.planId === 'free'
+            ? 'Solo Plan (CA$9.99/mo) or Pro Plan (CA$19.99/mo)'
+            : 'Pro Plan (100 scans/mo) or Fleet Plan (300 scans/mo)',
+      });
+      setStage('upload');
+      return;
+    }
+
     setStage('extracting');
 
     const sha256 = await computeFileSha256(file);
@@ -474,11 +501,13 @@ export function GenerateInvoiceView({
       if (brokerContext.length > 0) {
         formData.append('brokerContext', JSON.stringify(brokerContext));
       }
+      const authHeaders = await getAuthHeaders();
       const controller = new AbortController();
       const timeoutId = window.setTimeout(() => controller.abort(), 90000);
       try {
         return await fetch('/api/extract-rate-confirmation', {
           method: 'POST',
+          headers: authHeaders,
           body: formData,
           signal: controller.signal,
           credentials: 'include',
@@ -490,12 +519,13 @@ export function GenerateInvoiceView({
 
     const uploadJsonFallback = async (): Promise<Response> => {
       const dataBase64 = await fileToBase64(file);
+      const authHeaders = await getAuthHeaders({ 'Content-Type': 'application/json' });
       const controller = new AbortController();
       const timeoutId = window.setTimeout(() => controller.abort(), 90000);
       try {
         return await fetch('/api/extract-rate-confirmation', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: authHeaders,
           body: JSON.stringify({
             dataBase64,
             mimeType: file.type,
@@ -575,10 +605,29 @@ export function GenerateInvoiceView({
       const { res: finalRes, contentType, rawText, payload } = result;
 
       if (!finalRes.ok) {
+        if (payload?.billing && typeof payload.billing === 'object') {
+          onBillingUpdated(payload.billing as BillingStatusSnapshot);
+        }
+        const errCode = (typeof payload?.code === 'string' ? payload.code : null) as
+          | ExtractionApiError['code']
+          | null;
+
+        if (finalRes.status === 402 || errCode === 'PLAN_LIMIT_REACHED') {
+          setUpgradePrompt({
+            title:
+              (typeof payload?.message === 'string' && payload.message) ||
+              'Monthly AI extraction limit reached',
+            description:
+              (typeof payload?.detail === 'string' && payload.detail) ||
+              'Upgrade your Loadsy plan for additional monthly AI document extractions.',
+            recommendedPlan: 'Pro Plan — 100 invoices & 100 AI extractions/month (CA$19.99/mo)',
+          });
+          setStage('upload');
+          return;
+        }
+
         const apiErr: ExtractionApiError = {
-          code:
-            ((typeof payload?.code === 'string' ? payload.code : null) as ExtractionApiError['code']) ||
-            (finalRes.status >= 500 ? 'NETWORK_ERROR' : 'OCR_FAILURE'),
+          code: errCode || (finalRes.status >= 500 ? 'NETWORK_ERROR' : 'OCR_FAILURE'),
           message:
             (typeof payload?.message === 'string' && payload.message) ||
             (finalRes.status === 413
@@ -647,6 +696,9 @@ export function GenerateInvoiceView({
         return;
       }
 
+      if (payload?.billing && typeof payload.billing === 'object') {
+        onBillingUpdated(payload.billing as BillingStatusSnapshot);
+      }
       const extracted = payload as unknown as ExtractedRateCon;
       rawExtractionRef.current = extracted;
       let newDraft = buildDraftFromExtraction(extracted, file.name, sha256);
@@ -824,6 +876,22 @@ export function GenerateInvoiceView({
       return;
     }
 
+    if (
+      billing &&
+      billing.usage.invoicesLimit !== null &&
+      billing.usage.invoicesUsed >= billing.usage.invoicesLimit
+    ) {
+      setUpgradePrompt({
+        title: `Monthly invoice limit reached (${billing.usage.invoicesUsed}/${billing.usage.invoicesLimit})`,
+        description: `Your ${billing.planName} includes ${billing.usage.invoicesLimit} invoices per month. Upgrade now to save this invoice without losing your work.`,
+        recommendedPlan:
+          billing.planId === 'free'
+            ? 'Solo Plan (30 invoices/mo · CA$9.99/mo) or Pro Plan (100/mo · CA$19.99/mo)'
+            : 'Pro Plan (100/mo) or Fleet Plan (Unlimited invoices)',
+      });
+      return;
+    }
+
     setSaving(true);
     try {
       const withLatestCompany: InvoiceRecord = {
@@ -857,6 +925,19 @@ export function GenerateInvoiceView({
       }
       setStage('saved');
     } catch (err) {
+      const apiErr = err as BillingApiError;
+      if (apiErr.code === 'PLAN_LIMIT_REACHED' || apiErr.status === 402) {
+        if (apiErr.billing) onBillingUpdated(apiErr.billing);
+        setUpgradePrompt({
+          title: apiErr.message || 'Monthly invoice limit reached',
+          description:
+            apiErr.detail ||
+            'Upgrade your Loadsy plan to continue creating invoices this month.',
+          recommendedPlan: 'Pro Plan — 100 invoices/month (CA$19.99/mo)',
+        });
+        return;
+      }
+
       let readable = err instanceof Error ? err.message : 'Could not save invoice. Please try again.';
       try {
         const parsed = JSON.parse(readable) as { error?: string; operationType?: string; path?: string };
@@ -910,6 +991,17 @@ export function GenerateInvoiceView({
             Drop your Rate Con PDF or scan below. Broker, carrier, load, and rate details are extracted, checked for duplicates, and prepared for review before downloading your PDF invoice.
           </p>
         </div>
+
+        <UsageLimitBanner billing={billing} onOpenBilling={onGoToBilling} />
+
+        <UpgradePromptModal
+          open={Boolean(upgradePrompt)}
+          title={upgradePrompt?.title || 'Upgrade your plan'}
+          description={upgradePrompt?.description || ''}
+          recommendedPlan={upgradePrompt?.recommendedPlan}
+          onClose={() => setUpgradePrompt(null)}
+          onOpenPricing={onGoToBilling}
+        />
 
         {companyIncomplete && (
           <div className="mb-5 sm:mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 rounded-xl border border-neutral-200 bg-white px-4 py-3 text-sm">
@@ -1424,6 +1516,17 @@ export function GenerateInvoiceView({
           </button>
         </div>
       </div>
+
+      {/* Usage & Upgrade Prompts */}
+      <UsageLimitBanner billing={billing} onOpenBilling={onGoToBilling} />
+      <UpgradePromptModal
+        open={Boolean(upgradePrompt)}
+        title={upgradePrompt?.title || 'Upgrade your plan'}
+        description={upgradePrompt?.description || ''}
+        recommendedPlan={upgradePrompt?.recommendedPlan}
+        onClose={() => setUpgradePrompt(null)}
+        onOpenPricing={onGoToBilling}
+      />
 
       {/* Notices */}
       <div className="space-y-3 mb-6">

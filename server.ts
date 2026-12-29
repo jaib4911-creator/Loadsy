@@ -7,6 +7,34 @@ import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
+import {
+  PLANS_BY_ID,
+  getAuthoritativePriceCad,
+  type BillingCycle,
+  type PlanId,
+} from './src/lib/pricing';
+import {
+  extractBearerToken,
+  verifyFirebaseIdToken,
+  type VerifiedFirebaseUser,
+} from './server/firebaseAuth';
+import {
+  createAirwallexPaymentLink,
+  getAirwallexConfig,
+  retrieveAirwallexPaymentLink,
+  verifyAirwallexWebhookSignature,
+} from './server/airwallex';
+import {
+  cancelRecurringSubscription,
+  checkAiExtractionAllowance,
+  checkAndConsumeInvoiceQuota,
+  confirmVerifiedPayment,
+  getPendingCheckoutForUser,
+  getUserBillingStatus,
+  incrementAiExtractionUsage,
+  reactivateRecurringSubscription,
+  savePendingCheckout,
+} from './server/billingStore';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -547,18 +575,445 @@ function withRetry<T>(fn: () => Promise<T>, maxRetries = 2): Promise<T> {
   });
 }
 
+interface RawBodyRequest extends express.Request {
+  rawBody?: string;
+}
+
+const CheckoutRequestSchema = z.object({
+  planId: z.enum(['solo', 'pro', 'fleet', 'infinite']),
+  billingCycle: z.enum(['monthly', 'annual', 'lifetime']),
+});
+
+const VerifyCheckoutSchema = z.object({
+  paymentLinkId: z.string().regex(/^[a-zA-Z0-9_-]{4,120}$/).optional(),
+});
+
+async function authenticateRequest(
+  req: express.Request,
+  res: express.Response
+): Promise<VerifiedFirebaseUser | null> {
+  const token = extractBearerToken(req.headers.authorization);
+  if (!token) {
+    res.status(401).json({
+      code: 'AUTH_FAILURE',
+      message: 'Authentication required.',
+      detail: 'Please sign in with your verified Loadsy account to continue.',
+      retryable: false,
+    });
+    return null;
+  }
+  try {
+    return await verifyFirebaseIdToken(token);
+  } catch (err) {
+    res.status(401).json({
+      code: 'AUTH_FAILURE',
+      message: 'Your session could not be verified.',
+      detail: err instanceof Error ? err.message : 'Please refresh and sign in again.',
+      retryable: false,
+    });
+    return null;
+  }
+}
+
 async function startServer() {
   const app = express();
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '28mb' }));
+  app.use(
+    express.json({
+      limit: '28mb',
+      verify: (req, _res, buf) => {
+        if (buf && buf.length > 0) {
+          (req as RawBodyRequest).rawBody = buf.toString('utf8');
+        }
+      },
+    })
+  );
 
   app.get('/api/health', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.json({ ok: true });
   });
 
-  app.post('/api/extract-rate-confirmation', (req, res) => {
+  // ---- Billing, Subscription & Usage Management Routes ----
+
+  app.get('/api/billing/status', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const authUser = await authenticateRequest(req, res);
+    if (!authUser) return;
+    try {
+      const snapshot = await getUserBillingStatus(authUser.uid, authUser.email);
+      res.json(snapshot);
+    } catch (err) {
+      console.error('Billing status error:', err instanceof Error ? err.message : err);
+      res.status(500).json({ message: 'Unable to load subscription status.' });
+    }
+  });
+
+  app.post('/api/billing/create-checkout', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const authUser = await authenticateRequest(req, res);
+    if (!authUser) return;
+
+    const parsed = CheckoutRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        code: 'INVALID_PLAN',
+        message: 'Invalid plan or billing cycle selected.',
+      });
+      return;
+    }
+
+    const { planId, billingCycle } = parsed.data;
+    const expectedPriceCad = getAuthoritativePriceCad(planId, billingCycle);
+    if (expectedPriceCad === null) {
+      res.status(400).json({
+        code: 'INVALID_PLAN',
+        message: 'Selected plan and billing cycle combination is not available.',
+      });
+      return;
+    }
+
+    const current = await getUserBillingStatus(authUser.uid, authUser.email);
+    if (current.isLifetime) {
+      res.status(409).json({
+        code: 'ALREADY_LIFETIME',
+        message: 'Your account already has Loadsy Infinite Lifetime access.',
+      });
+      return;
+    }
+
+    if (
+      current.planId === planId &&
+      current.billingCycle === billingCycle &&
+      current.status === 'active'
+    ) {
+      res.status(409).json({
+        code: 'ALREADY_ON_PLAN',
+        message: `You are already subscribed to ${PLANS_BY_ID[planId].name} (${billingCycle}).`,
+      });
+      return;
+    }
+
+    const awxConfig = getAirwallexConfig();
+    if (!awxConfig.configured) {
+      res.status(503).json({
+        code: 'PROCESSOR_NOT_CONFIGURED',
+        message: 'Airwallex checkout is not connected on this server yet.',
+        detail:
+          'Add AIRWALLEX_CLIENT_ID, AIRWALLEX_API_KEY, and AIRWALLEX_WEBHOOK_SECRET in your server environment variables to activate live CAD payments.',
+      });
+      return;
+    }
+
+    const plan = PLANS_BY_ID[planId];
+    const checkoutId = `chk_${crypto.randomBytes(10).toString('hex')}`;
+    const cycleLabel =
+      billingCycle === 'lifetime'
+        ? 'One-Time Lifetime Access'
+        : billingCycle === 'annual'
+          ? 'Annual Subscription'
+          : 'Monthly Subscription';
+
+    try {
+      const link = await createAirwallexPaymentLink({
+        checkoutId,
+        userId: authUser.uid,
+        userEmail: authUser.email,
+        planId,
+        billingCycle,
+        title: `Loadsy ${plan.name} (${cycleLabel})`,
+        description: `${plan.tagline} Billed in Canadian Dollars (CAD). Applicable taxes may apply.`,
+        amountCad: expectedPriceCad,
+      });
+
+      const snapshot = await savePendingCheckout(authUser.uid, authUser.email, {
+        checkoutId,
+        paymentLinkId: link.id,
+        planId,
+        billingCycle,
+        amountCad: expectedPriceCad,
+        createdAt: new Date().toISOString(),
+        checkoutUrl: link.url,
+      });
+
+      res.json({
+        checkoutId,
+        paymentLinkId: link.id,
+        checkoutUrl: link.url,
+        amountCad: expectedPriceCad,
+        currency: 'CAD',
+        billing: snapshot,
+      });
+    } catch (err) {
+      console.error('Airwallex create-checkout error:', err instanceof Error ? err.message : err);
+      res.status(502).json({
+        code: 'CHECKOUT_ERROR',
+        message: 'Could not start Airwallex checkout right now.',
+        detail: 'Please verify your Airwallex API credentials or try again in a moment.',
+      });
+    }
+  });
+
+  app.post('/api/billing/verify-checkout', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const authUser = await authenticateRequest(req, res);
+    if (!authUser) return;
+
+    const parsed = VerifyCheckoutSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      res.status(400).json({ message: 'Invalid payment reference.' });
+      return;
+    }
+
+    const pending = getPendingCheckoutForUser(authUser.uid);
+    const targetLinkId = parsed.data.paymentLinkId || pending?.paymentLinkId;
+
+    if (!targetLinkId) {
+      res.status(404).json({
+        code: 'NO_PENDING_CHECKOUT',
+        message: 'No pending Airwallex payment found to verify.',
+      });
+      return;
+    }
+
+    if (!getAirwallexConfig().configured) {
+      res.status(503).json({
+        code: 'PROCESSOR_NOT_CONFIGURED',
+        message: 'Airwallex is not configured on this server.',
+      });
+      return;
+    }
+
+    try {
+      const link = await retrieveAirwallexPaymentLink(targetLinkId);
+      const meta = link.metadata || {};
+
+      // Enforce strict ownership match (prevent IDOR across user accounts)
+      const metaUserId = (meta.user_id || '').trim();
+      const ownsPending = pending && pending.paymentLinkId === link.id;
+      if (metaUserId !== authUser.uid && !ownsPending) {
+        res.status(403).json({
+          code: 'FORBIDDEN',
+          message: 'This payment reference does not belong to your account.',
+        });
+        return;
+      }
+
+      const normalizedStatus = String(link.status || '').toUpperCase();
+      if (normalizedStatus !== 'PAID' && normalizedStatus !== 'SUCCEEDED') {
+        const snapshot = await getUserBillingStatus(authUser.uid, authUser.email);
+        res.json({
+          confirmed: false,
+          paymentStatus: normalizedStatus || 'UNPAID',
+          message:
+            'Payment has not been confirmed by Airwallex yet. Complete checkout first, then click Verify payment again.',
+          billing: snapshot,
+        });
+        return;
+      }
+
+      const planId = (meta.plan_id || pending?.planId) as Exclude<PlanId, 'free'> | undefined;
+      const billingCycle = (meta.billing_cycle || pending?.billingCycle) as BillingCycle | undefined;
+      if (!planId || !billingCycle) {
+        res.status(422).json({ message: 'Payment metadata is incomplete.' });
+        return;
+      }
+
+      const expectedPriceCad = getAuthoritativePriceCad(planId, billingCycle);
+      if (
+        expectedPriceCad === null ||
+        String(link.currency || '').toUpperCase() !== 'CAD' ||
+        Number(link.amount) + 0.005 < expectedPriceCad
+      ) {
+        res.status(422).json({
+          code: 'AMOUNT_MISMATCH',
+          message: 'Confirmed payment amount or currency does not match the selected CAD plan.',
+        });
+        return;
+      }
+
+      const { alreadyProcessed, snapshot } = await confirmVerifiedPayment({
+        userId: authUser.uid,
+        email: authUser.email,
+        planId,
+        billingCycle,
+        amountCad: Number(link.amount),
+        providerReference: link.id,
+      });
+
+      res.json({
+        confirmed: true,
+        alreadyProcessed,
+        message: alreadyProcessed
+          ? 'Payment was already confirmed and your plan is active.'
+          : `${PLANS_BY_ID[planId].name} is now active on your account.`,
+        billing: snapshot,
+      });
+    } catch (err) {
+      console.error('Airwallex verify-checkout error:', err instanceof Error ? err.message : err);
+      res.status(502).json({
+        code: 'VERIFY_ERROR',
+        message: 'Could not verify payment with Airwallex right now. Please try again shortly.',
+      });
+    }
+  });
+
+  app.post('/api/billing/cancel', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const authUser = await authenticateRequest(req, res);
+    if (!authUser) return;
+
+    const result = await cancelRecurringSubscription(authUser.uid, authUser.email);
+    if (!result.ok) {
+      res.status(400).json({ message: result.error, billing: result.snapshot });
+      return;
+    }
+    res.json({
+      message:
+        'Subscription scheduled to cancel at the end of your current billing period. Your saved invoices remain intact.',
+      billing: result.snapshot,
+    });
+  });
+
+  app.post('/api/billing/reactivate', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const authUser = await authenticateRequest(req, res);
+    if (!authUser) return;
+
+    const result = await reactivateRecurringSubscription(authUser.uid, authUser.email);
+    if (!result.ok) {
+      res.status(400).json({ message: result.error, billing: result.snapshot });
+      return;
+    }
+    res.json({
+      message: 'Your subscription has been reactivated.',
+      billing: result.snapshot,
+    });
+  });
+
+  app.post('/api/billing/consume-invoice', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const authUser = await authenticateRequest(req, res);
+    if (!authUser) return;
+
+    const { allowed, snapshot } = await checkAndConsumeInvoiceQuota(authUser.uid, authUser.email);
+    if (!allowed) {
+      res.status(402).json({
+        code: 'PLAN_LIMIT_REACHED',
+        message: `You have reached your ${snapshot.planName} monthly limit of ${snapshot.usage.invoicesLimit} invoices.`,
+        detail:
+          'Upgrade your plan to continue creating invoices this month, or wait for your automatic monthly reset.',
+        billing: snapshot,
+      });
+      return;
+    }
+    res.json({ allowed: true, billing: snapshot });
+  });
+
+  // Airwallex Server-to-Server Webhook (HMAC-SHA256 verified, replay-protected, idempotent)
+  app.post('/api/airwallex/webhook', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const rawBody = (req as RawBodyRequest).rawBody;
+    const verification = verifyAirwallexWebhookSignature({
+      signatureHeader: req.headers['x-signature'] as string | undefined,
+      timestampHeader: req.headers['x-timestamp'] as string | undefined,
+      rawBody,
+    });
+
+    if (!verification.ok) {
+      console.warn('Rejected Airwallex webhook:', verification.reason);
+      res.status(401).json({ received: false, error: 'Invalid webhook signature.' });
+      return;
+    }
+
+    const event = (req.body || {}) as {
+      id?: string;
+      name?: string;
+      data?: {
+        object?: {
+          id?: string;
+          status?: string;
+          amount?: number;
+          currency?: string;
+          payment_link_id?: string;
+          metadata?: Record<string, string>;
+        };
+      };
+    };
+
+    const eventId = typeof event.id === 'string' ? event.id.trim() : '';
+    const eventName = typeof event.name === 'string' ? event.name.trim().toLowerCase() : '';
+    const obj = event.data?.object;
+
+    if (
+      (eventName === 'payment_link.paid' || eventName === 'payment_intent.succeeded') &&
+      obj &&
+      typeof obj === 'object'
+    ) {
+      const meta = obj.metadata || {};
+      const userId = typeof meta.user_id === 'string' ? meta.user_id.trim() : '';
+      const planId = meta.plan_id as Exclude<PlanId, 'free'> | undefined;
+      const billingCycle = meta.billing_cycle as BillingCycle | undefined;
+      const currency = String(obj.currency || '').toUpperCase();
+      const amount = Number(obj.amount);
+      const providerRef = String(obj.payment_link_id || obj.id || eventId).trim();
+
+      if (userId && planId && billingCycle && providerRef) {
+        const expectedPriceCad = getAuthoritativePriceCad(planId, billingCycle);
+        if (
+          expectedPriceCad !== null &&
+          currency === 'CAD' &&
+          Number.isFinite(amount) &&
+          amount + 0.005 >= expectedPriceCad
+        ) {
+          try {
+            await confirmVerifiedPayment({
+              userId,
+              email: typeof meta.user_email === 'string' ? meta.user_email : '',
+              planId,
+              billingCycle,
+              amountCad: amount,
+              providerReference: providerRef,
+              webhookEventId: eventId || undefined,
+            });
+          } catch (err) {
+            console.error('Webhook fulfillment error:', err instanceof Error ? err.message : err);
+            res.status(500).json({ received: false });
+            return;
+          }
+        } else {
+          console.warn('Ignored Airwallex webhook with mismatched CAD amount/currency.', {
+            eventId,
+            planId,
+            billingCycle,
+            currency,
+            amount,
+          });
+        }
+      }
+    }
+
+    res.json({ received: true });
+  });
+
+  app.post('/api/extract-rate-confirmation', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const authUser = await authenticateRequest(req, res);
+    if (!authUser) return;
+
+    const allowance = await checkAiExtractionAllowance(authUser.uid, authUser.email);
+    if (!allowance.allowed) {
+      res.status(402).json({
+        code: 'PLAN_LIMIT_REACHED',
+        message: `Monthly AI extraction limit reached (${allowance.snapshot.usage.aiExtractionsUsed}/${allowance.snapshot.usage.aiExtractionsLimit}).`,
+        detail:
+          'Upgrade your Loadsy plan for a higher monthly AI document extraction allowance, or enter invoice details manually if you have invoice quota remaining.',
+        retryable: false,
+        billing: allowance.snapshot,
+      });
+      return;
+    }
+
     const isJsonBody = req.is('application/json');
     const handleBuffer = async (
       fileBuffer: Buffer,
@@ -675,6 +1130,8 @@ async function startServer() {
           return;
         }
 
+        const updatedBilling = await incrementAiExtractionUsage(authUser.uid, authUser.email);
+
         res.json({
           broker: extracted.broker,
           carrier: extracted.carrier,
@@ -687,6 +1144,7 @@ async function startServer() {
           extractionMethod,
           missingFields,
           warnings: extracted.warnings,
+          billing: updatedBilling,
         });
       } catch (err) {
         const classified = classifyError(err);

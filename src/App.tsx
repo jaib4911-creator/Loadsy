@@ -1,11 +1,12 @@
 import React from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { Menu, Loader2, MailCheck, RefreshCw, FileUp } from 'lucide-react';
+import { Menu, Loader2, MailCheck, RefreshCw, FileUp, Crown } from 'lucide-react';
 import {
   ACCENT_THEMES,
   createEmptyCompanyProfile,
   type AccentTheme,
   type AppSection,
+  type BillingStatusSnapshot,
   type BrokerMemory,
   type CompanyProfile,
   type ExtractedRateCon,
@@ -33,6 +34,7 @@ import {
   upsertBrokerMemory,
   deleteBrokerMemory,
 } from './lib/firebase';
+import { consumeInvoiceQuota, fetchBillingStatus } from './lib/billing';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthGate, BrandMark } from './components/AuthGate';
 import { Sidebar } from './components/Sidebar';
@@ -40,12 +42,14 @@ import { GenerateInvoiceView } from './components/GenerateInvoiceView';
 import { InvoiceHistoryView } from './components/InvoiceHistoryView';
 import { MergeInvoicesView } from './components/MergeInvoicesView';
 import { CompanyInfoView } from './components/CompanyInfoView';
+import { PricingBillingView } from './components/PricingBillingView';
 
 const SECTION_LABELS: Record<AppSection, string> = {
   generate: 'Generate Invoice',
   history: 'Invoice History',
   merge: 'Merge',
   company: 'Company Information',
+  billing: 'Plans & Billing',
 };
 
 function applyAccentTheme(theme: AccentTheme) {
@@ -97,6 +101,8 @@ function WorkspaceApp() {
   const [accentTheme, setAccentTheme] = React.useState<AccentTheme>('burgundy');
   const [invoices, setInvoices] = React.useState<InvoiceRecord[]>([]);
   const [brokerMemories, setBrokerMemories] = React.useState<BrokerMemory[]>([]);
+  const [billing, setBilling] = React.useState<BillingStatusSnapshot | null>(null);
+  const [loadingBilling, setLoadingBilling] = React.useState(false);
   const [loadingData, setLoadingData] = React.useState(false);
 
   React.useEffect(() => {
@@ -115,10 +121,23 @@ function WorkspaceApp() {
     return unsubscribe;
   }, []);
 
+  const refreshBilling = React.useCallback(async () => {
+    setLoadingBilling(true);
+    try {
+      const status = await fetchBillingStatus();
+      setBilling(status);
+    } catch (err) {
+      console.error('Could not load billing status:', err);
+    } finally {
+      setLoadingBilling(false);
+    }
+  }, []);
+
   React.useEffect(() => {
     if (!authReady || !user || !user.emailVerified) return;
     let active = true;
     setLoadingData(true);
+    setLoadingBilling(true);
 
     Promise.all([
       loadCompanyProfile(user.uid, user.email || ''),
@@ -127,20 +146,28 @@ function WorkspaceApp() {
         console.error('Could not load learned broker memories:', err);
         return [] as BrokerMemory[];
       }),
+      fetchBillingStatus().catch((err) => {
+        console.error('Could not load billing status:', err);
+        return null;
+      }),
     ])
-      .then(([loadedCompany, loadedInvoices, loadedBrokers]) => {
+      .then(([loadedCompany, loadedInvoices, loadedBrokers, loadedBilling]) => {
         if (!active) return;
         setCompany(loadedCompany);
         setAccentTheme(loadedCompany.accentTheme || 'burgundy');
         setInvoices(loadedInvoices);
         setBrokerMemories(loadedBrokers);
+        if (loadedBilling) setBilling(loadedBilling);
       })
       .catch((err) => {
         if (!active) return;
         console.error('Failed loading workspace data:', err);
       })
       .finally(() => {
-        if (active) setLoadingData(false);
+        if (active) {
+          setLoadingData(false);
+          setLoadingBilling(false);
+        }
       });
 
     return () => {
@@ -230,6 +257,7 @@ function WorkspaceApp() {
     await signOutUser();
     setInvoices([]);
     setBrokerMemories([]);
+    setBilling(null);
     setCompany(createEmptyCompanyProfile(''));
     setActiveSection('generate');
     setVerificationNotice(null);
@@ -259,6 +287,11 @@ function WorkspaceApp() {
     rawExtraction?: ExtractedRateCon | null
   ): Promise<InvoiceRecord> => {
     if (!user) throw new Error('Please sign in to save invoices.');
+
+    // Authoritative server-side monthly invoice entitlement check before persisting
+    const quotaResult = await consumeInvoiceQuota();
+    setBilling(quotaResult.billing);
+
     const { saved, nextPrefix, nextSequence, invoicesCreatedCount } = await createInvoiceAndBumpSequence(
       user.uid,
       invoice,
@@ -397,6 +430,7 @@ function WorkspaceApp() {
         invoiceCount={invoices.length}
         userDisplayName={user.displayName || 'Billing Account'}
         userEmail={user.email || ''}
+        billing={billing}
         accentTheme={accentTheme}
         onChangeTheme={(t) => void handleChangeTheme(t)}
         onSignOut={() => void handleSignOut()}
@@ -434,17 +468,38 @@ function WorkspaceApp() {
             </div>
           </div>
 
-          {activeSection === 'history' && (
-            <button
-              type="button"
-              onClick={() => setActiveSection('generate')}
-              className="accent-btn inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <FileUp className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Upload Rate Con</span>
-              <span className="sm:hidden">New</span>
-            </button>
-          )}
+          <div className="flex items-center gap-2 shrink-0">
+            {activeSection === 'history' ? (
+              <button
+                type="button"
+                onClick={() => setActiveSection('generate')}
+                className="accent-btn inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <FileUp className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Upload Rate Con</span>
+                <span className="sm:hidden">New</span>
+              </button>
+            ) : activeSection !== 'billing' ? (
+              <button
+                type="button"
+                onClick={() => setActiveSection('billing')}
+                className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap shrink-0 ${
+                  billing?.planId === 'free'
+                    ? 'accent-btn'
+                    : 'border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700'
+                }`}
+              >
+                {billing?.isLifetime && <Crown className="w-3.5 h-3.5 text-amber-600" />}
+                <span>
+                  {billing?.isLifetime
+                    ? 'Infinite'
+                    : billing?.planId === 'free'
+                      ? 'Upgrade'
+                      : billing?.planName || 'Plans'}
+                </span>
+              </button>
+            ) : null}
+          </div>
         </header>
 
         <main className="flex-1 min-w-0 pb-20 lg:pb-0">
@@ -455,10 +510,13 @@ function WorkspaceApp() {
               existingInvoices={invoices}
               brokerMemories={brokerMemories}
               accentTheme={accentTheme}
+              billing={billing}
+              onBillingUpdated={setBilling}
               onSaveInvoice={handleSaveInvoice}
               onGoToCompany={() => setActiveSection('company')}
               onGoToHistory={() => setActiveSection('history')}
               onGoToMerge={() => setActiveSection('merge')}
+              onGoToBilling={() => setActiveSection('billing')}
             />
           )}
 
@@ -480,7 +538,9 @@ function WorkspaceApp() {
               loading={loadingData}
               logoDataUrl={company.logoDataUrl}
               accentTheme={accentTheme}
+              billing={billing}
               onGoToGenerate={() => setActiveSection('generate')}
+              onGoToBilling={() => setActiveSection('billing')}
             />
           )}
 
@@ -488,8 +548,19 @@ function WorkspaceApp() {
             <CompanyInfoView
               company={company}
               brokerMemories={brokerMemories}
+              billing={billing}
               onSave={handleSaveCompany}
               onDeleteBrokerMemory={handleDeleteBrokerMemory}
+              onGoToBilling={() => setActiveSection('billing')}
+            />
+          )}
+
+          {activeSection === 'billing' && (
+            <PricingBillingView
+              billing={billing}
+              loading={loadingBilling}
+              onBillingUpdated={setBilling}
+              onRefreshBilling={refreshBilling}
             />
           )}
         </main>
